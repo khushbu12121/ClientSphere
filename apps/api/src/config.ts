@@ -15,6 +15,9 @@ const schema = z.object({
   LOGIN_LOCK_MINUTES: z.coerce.number().int().min(1).default(15),
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(300),
   AUTH_RATE_LIMIT_PER_15_MIN: z.coerce.number().int().min(1).default(20),
+  INTELLIGENCE_URL: z.string().url().default("http://localhost:8100"),
+  INTELLIGENCE_INTERNAL_TOKEN: z.string().min(16, "INTELLIGENCE_INTERNAL_TOKEN must be at least 16 characters").optional(),
+  INTELLIGENCE_TIMEOUT_MS: z.coerce.number().int().min(100).max(120_000).default(15_000),
   COOKIE_SECURE: z
     .enum(["true", "false"])
     .default("false")

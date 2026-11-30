@@ -4,6 +4,7 @@ import { createApp } from "../src/app.js";
 import { createDb, type Database } from "../src/db/index.js";
 import { runSqlFile, SEED_FILE } from "../src/db/migrate.js";
 import { createLogger } from "../src/lib/logger.js";
+import type { IntelligenceClient } from "../src/integrations/intelligence.js";
 import { TEST_DATABASE_URL } from "./env.js";
 
 export const PASSWORD = "Demo@12345";
@@ -81,10 +82,10 @@ export function testConfig(overrides: Record<string, string> = {}) {
 }
 
 /** One app + db per test file. Call `ctx.reseed()` in beforeEach when a file mutates data. */
-export function setupTestApp(overrides: Record<string, string> = {}) {
+export function setupTestApp(overrides: Record<string, string> = {}, deps: { intelligence?: IntelligenceClient } = {}) {
   const config = testConfig(overrides);
   const db: Database = createDb(TEST_DATABASE_URL, 5);
-  const app = createApp({ config, db, logger: createLogger("silent") });
+  const app = createApp({ config, db, logger: createLogger("silent"), intelligence: deps.intelligence });
   const tokens = new Map<UserKey, string>();
 
   return {

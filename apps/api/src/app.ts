@@ -14,17 +14,23 @@ import type { Logger } from "./lib/logger.js";
 import { authenticate, errorHandler, notFoundHandler, requestId } from "./middleware/core.js";
 import { Metrics } from "./lib/metrics.js";
 import { crmRouter } from "./modules/index.js";
+import { IntelligenceClient } from "./integrations/intelligence.js";
 
 export interface AppDeps {
   config: Config;
   db: Database;
   logger: Logger;
+  /** Injected in tests; built from config otherwise. */
+  intelligence?: IntelligenceClient;
 }
 
-export function createApp({ config, db, logger }: AppDeps) {
+export function createApp({ config, db, logger, intelligence }: AppDeps) {
   const app = express();
   const auth = new AuthService(db, config);
   const metrics = new Metrics();
+  const intel =
+    intelligence ??
+    new IntelligenceClient({ baseUrl: config.INTELLIGENCE_URL, token: config.INTELLIGENCE_INTERNAL_TOKEN, timeoutMs: config.INTELLIGENCE_TIMEOUT_MS });
 
   app.disable("x-powered-by");
   app.set("trust proxy", "loopback"); // only trust X-Forwarded-For from a local reverse proxy
@@ -40,7 +46,10 @@ export function createApp({ config, db, logger }: AppDeps) {
       exposedHeaders: ["x-request-id", "retry-after"],
     }),
   );
-  app.use(express.json({ limit: "1mb" }));
+  // CSV imports may be up to 5 MB of text; every other route is limited to 1 MB.
+  const smallJson = express.json({ limit: "1mb" });
+  const importJson = express.json({ limit: "6mb" });
+  app.use((req, res, next) => (req.path.startsWith("/api/v1/imports") ? importJson : smallJson)(req, res, next));
   app.use(cookieParser());
 
   // ---- probes (no auth) ----
@@ -73,7 +82,7 @@ export function createApp({ config, db, logger }: AppDeps) {
     }),
   );
   v1.use("/auth", authRouter(db, auth, config));
-  v1.use(authenticate(db, auth), crmRouter(db));
+  v1.use(authenticate(db, auth), crmRouter(db, { intelligence: intel }));
   app.use("/api/v1", v1);
 
   app.use(notFoundHandler);

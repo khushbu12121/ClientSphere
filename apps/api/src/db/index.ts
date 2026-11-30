@@ -6,11 +6,12 @@ export type Database = Kysely<DB>;
 export type Tx = Transaction<DB>;
 export type DbOrTx = Database | Tx;
 
+// CamelCasePlugin renames columns only; keys INSIDE json/jsonb values are kept exactly as stored.
 // BIGINT (audit/integration log ids) arrive as strings; leave NUMERIC money values as strings
 // too, so they are never rounded. Converted explicitly in response mappers.
 export function createDb(connectionString: string, max = 10): Database {
   const pool = new pg.Pool({ connectionString, max, idleTimeoutMillis: 30_000, connectionTimeoutMillis: 5_000 });
-  return new Kysely<DB>({ dialect: new PostgresDialect({ pool }), plugins: [new CamelCasePlugin()] });
+  return new Kysely<DB>({ dialect: new PostgresDialect({ pool }), plugins: [new CamelCasePlugin({ maintainNestedObjectKeys: true })] });
 }
 
 /** PostgreSQL error codes we translate into API errors. */
