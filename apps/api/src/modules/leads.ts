@@ -10,6 +10,7 @@ import { likeEscape, pageMeta, paginationQuery, parse, parseSort, uuidParam } fr
 import { fields, normalizeEmail, normalizePhone } from "../lib/normalize.js";
 import { currentUser } from "../middleware/core.js";
 import { createOpportunityRecord } from "./opportunities.js";
+import { emitEvent } from "../automation/events.js";
 
 const STATUSES = ["NEW", "CONTACTED", "QUALIFIED", "UNQUALIFIED", "CONVERTED"] as const;
 const EDITABLE_STATUSES = ["NEW", "CONTACTED", "QUALIFIED", "UNQUALIFIED"] as const;
@@ -184,6 +185,7 @@ export function leadsRouter(db: Database): Router {
         .returningAll()
         .executeTakeFirstOrThrow();
       await audit(tx, req, { action: "CREATE", entityType: "LEAD", entityId: created.id });
+      await emitEvent(tx, { organizationId: u.organizationId, trigger: "LEAD_CREATED", entityType: "LEAD", entityId: created.id });
       return created;
     });
     res.status(201).location(`/api/v1/leads/${lead.id}`).json({ data: toLeadDto(u, lead) });
@@ -224,6 +226,10 @@ export function leadsRouter(db: Database): Router {
         .executeTakeFirst();
       if (!after) throw versionConflict();
       await audit(tx, req, { action: "UPDATE", entityType: "LEAD", entityId: id, changes: diff(before, changes) });
+      if (changes.status && changes.status !== before.status) {
+        await emitEvent(tx, { organizationId: u.organizationId, trigger: "LEAD_STATUS_CHANGED", entityType: "LEAD", entityId: id,
+          payload: { fromStatus: before.status, toStatus: changes.status } });
+      }
       return after;
     });
     res.json({ data: toLeadDto(u, updated) });

@@ -8,6 +8,7 @@ import { AppError, forbidden, notFound, versionConflict } from "../lib/errors.js
 import { likeEscape, pageMeta, paginationQuery, parse, parseSort, toNumber, uuidParam } from "../lib/http.js";
 import { fields } from "../lib/normalize.js";
 import { currentUser } from "../middleware/core.js";
+import { emitEvent } from "../automation/events.js";
 
 export function toOpportunityDto(u: AuthUser, row: Record<string, unknown>) {
   const { deletedAt: _d, ...rest } = row;
@@ -82,6 +83,7 @@ export async function createOpportunityRecord(
     await tx.insertInto("opportunityContacts").values({ opportunityId: opp.id, contactId, organizationId: u.organizationId }).execute();
   }
   await audit(tx, req, { action: "CREATE", entityType: "OPPORTUNITY", entityId: opp.id });
+  await emitEvent(tx, { organizationId: u.organizationId, trigger: "OPPORTUNITY_CREATED", entityType: "OPPORTUNITY", entityId: opp.id });
   return opp;
 }
 
@@ -276,6 +278,8 @@ export function opportunitiesRouter(db: Database): Router {
         opportunityId: id, fromStageId: from!.id, toStageId: to.id, changedById: u.id, amountAtChange: opp.amount,
       }).execute();
       await audit(tx, req, { action: "STAGE_CHANGE", entityType: "OPPORTUNITY", entityId: id, changes: { stage: { from: from!.name, to: to.name } } });
+      await emitEvent(tx, { organizationId: u.organizationId, trigger: "OPPORTUNITY_STAGE_CHANGED", entityType: "OPPORTUNITY", entityId: id,
+        payload: { fromStageId: from!.id, fromStage: from!.name, toStageId: to.id, toStage: to.name } });
       return { ...after, stageName: to.name, stageType: to.stageType };
     });
     res.json({ data: toOpportunityDto(u, updated) });

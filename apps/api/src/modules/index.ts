@@ -1,10 +1,12 @@
 import { Router } from "express";
 import type { Database } from "../db/index.js";
+import { activitiesRouter } from "./activities.js";
 import { companiesRouter } from "./companies.js";
 import { contactsRouter } from "./contacts.js";
 import { leadsRouter } from "./leads.js";
 import { opportunitiesRouter } from "./opportunities.js";
 import { pipelinesRouter } from "./pipelines.js";
+import { tasksRouter } from "./tasks.js";
 
 /** All authenticated CRM routes. `req.user` is always set inside. */
 export function crmRouter(db: Database): Router {
@@ -14,5 +16,7 @@ export function crmRouter(db: Database): Router {
   r.use("/companies", companiesRouter(db));
   r.use("/opportunities", opportunitiesRouter(db));
   r.use("/pipelines", pipelinesRouter(db));
+  r.use("/activities", activitiesRouter(db));
+  r.use("/tasks", tasksRouter(db));
   return r;
 }
