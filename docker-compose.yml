@@ -1,0 +1,78 @@
+# ClientSphere local stack.  Start:  docker compose up -d --build
+# Session 1 status: postgres, redis, db-init, intelligence are runnable.
+# api, worker, web are added in the next build session (their source does not exist yet).
+
+name: clientsphere
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-clientsphere}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-clientsphere}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-55432}:5432"   # bound to localhost only, never the LAN
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    stop_grace_period: 30s
+    restart: unless-stopped
+
+  db-init:
+    image: postgres:16-alpine
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-clientsphere}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-clientsphere}
+      SEED: ${SEED:-true}
+    volumes:
+      - ./database/prisma/migrations:/migrations:ro
+      - ./database/seed:/seed:ro
+      - ./database/tests:/dbtests:ro
+      - ./docker/db-init.sh:/db-init.sh:ro
+    entrypoint: ["sh", "/db-init.sh"]
+    networks: [data]
+    restart: "no"
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-56379}:6379"
+    volumes:
+      - redisdata:/data
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  intelligence:
+    build: ./apps/intelligence
+    environment:
+      INTELLIGENCE_INTERNAL_TOKEN: ${INTELLIGENCE_INTERNAL_TOKEN:?set INTELLIGENCE_INTERNAL_TOKEN in .env}
+    ports:
+      - "127.0.0.1:${INTELLIGENCE_PORT:-8100}:8000"
+    networks: [app]
+    stop_grace_period: 15s
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  redisdata:
+
+# "data" holds the database tier; "app" holds services. Only the API/worker
+# (next session) join both, so the browser-facing web container can never reach Postgres.
+networks:
+  data:
+  app:

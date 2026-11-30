@@ -1,0 +1,23 @@
+{
+  "name": "clientsphere",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ClientSphere \u2014 Enterprise CRM, Sales Pipeline & Workflow Automation (learner project, local only)",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "stack:up": "docker compose up -d --build",
+    "stack:down": "docker compose down",
+    "stack:logs": "docker compose logs -f",
+    "stack:reset": "docker compose down -v",
+    "db:reseed": "docker compose run --rm db-init",
+    "db:test": "docker compose run --rm --entrypoint sh db-init /dbtests/run.sh",
+    "db:psql": "docker compose exec postgres psql -U clientsphere -d clientsphere",
+    "py:test": "cd apps/intelligence && python -m pytest -v"
+  }
+}

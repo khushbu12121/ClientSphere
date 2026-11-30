@@ -1,0 +1,66 @@
+# ClientSphere — Requirements Checklist & Assessment Mapping
+
+Source: *ClientSphere Project Assessment Handbook v1.0* (12 pages) plus the learner's build brief.
+
+Status legend:
+
+| Mark | Meaning |
+|------|---------|
+| ✅ Verified | Implemented **and** an automated check was run with passing output saved in `docs/testing/` |
+| 🟡 Written, unverified | Code/config exists but could not be executed in the build environment yet |
+| ⬜ Not started | Planned, no code yet |
+
+> Honesty rule (Handbook §6, §11): mocks, stubs and simulations are labelled as such. Nothing is marked ✅ without test evidence.
+
+## Cross-cutting requirements (Handbook §5 and §8)
+
+| Requirement | Where it lives | Status |
+|---|---|---|
+| Service boundaries + data ownership documented | `docs/architecture/architecture.md` | ✅ (document) |
+| Server-side validation of all untrusted input | API Zod schemas, Pydantic models, DB constraints | DB + Python ✅, API ⬜ |
+| Transactions for all-or-nothing operations | Lead conversion, import commit, stage move | ⬜ |
+| Consistent response/error format, pagination, request IDs, `/api/v1` versioning | `docs/architecture/api-conventions.md` | 📄 specified |
+| Secrets out of source control, `.env.example` only | `.env.example`, `.gitignore` | ✅ |
+| Retry-safe, idempotent jobs; failed-job recovery | Worker + `automation_executions` table | DB ✅, worker ⬜ |
+| Health/readiness endpoints, structured logs, metrics, graceful shutdown | Every service | Python 🟡 (written), others ⬜ |
+| Accessibility (semantic controls, keyboard, visible validation, states) | Web app | ⬜ |
+| Performance (pagination, indexes, no N+1) | DB indexes, Python benchmark | ✅ DB + Python; API ⬜ |
+| Data integrity (constraints, explicit state transitions, audit history, backup/restore) | `database/` | ✅ constraints + audit (39 tests); backup ⬜ |
+
+## The 15 mandatory assessments
+
+| # | Assessment | Key features | Main location | Status |
+|---|---|---|---|---|
+| 01 | CRM frontend | Lead/contact/company profiles, relationship views, pipeline Kanban (drag & drop), opportunity detail, activity timeline, import wizard, dashboards | `apps/web` | ⬜ |
+| 02 | CRM backend APIs | CRUD + workflow APIs for leads, contacts, companies, opportunities, activities, tasks, pipelines, imports, automation rules | `apps/api` | ⬜ |
+| 03 | Relational model | M:N contacts↔companies, opportunity teams, ownership, activities, custom fields, dedup keys, audit history | `database/` | ✅ Verified on PostgreSQL 16 |
+| 04 | Access control | Org/team roles, ownership, sharing rules, field restrictions, audited sensitive access | `database/` (tables ✅), `apps/api/src/auth` ⬜ |
+| 05 | Python lead processing | CSV parse, normalize (email/phone), validation report, duplicate candidates, configurable explainable scoring, benchmark | `apps/intelligence` | Core logic ✅, HTTP layer 🟡 |
+| 06 | FastAPI sales intelligence | Conversion, velocity, forecast, lead priority, stage conversion, win/loss; documented formulas | `apps/intelligence` | Core logic ✅, HTTP layer 🟡 |
+| 07 | Workflow automation | Triggers, conditions, actions, delays, retries, history, loop prevention, max executions, manual retry, idempotency | `apps/worker`, `apps/api` | DB ✅, engine ⬜ |
+| 08 | External integrations (sandbox) | Email + calendar sandbox, telephony mock, HMAC-signed webhooks, lead-capture endpoint, consent, logs | `apps/api/src/modules/integrations` | DB ✅, code ⬜ |
+| 09 | Docker stack | Dockerfiles for web/api/intelligence/worker + Postgres + Redis, health checks, volumes, depends_on | `docker-compose.yml`, `docker/` | 🟡 postgres/redis/db-init/intelligence written, config validated; api/web/worker ⬜ |
+| 10 | Git collaboration | Branch model, PR template, review checklist, CODEOWNERS, branch-protection + migration-review docs | `.github/`, `docs/` | ⬜ |
+| 11 | CI/CD | Lint, typecheck, Node + Python tests, build, security scan, Docker build; staging/rollback **simulation** | `.github/workflows` | ⬜ |
+| 12 | Test strategy | Duplicates, relationship integrity, team access, pipeline transitions, automation retries, concurrent edits, import failures | all `tests/` | DB + Python ✅, rest ⬜ |
+| 13 | API documentation | OpenAPI + Swagger UI + Postman collection | `docs/api` | ⬜ |
+| 14 | Production readiness — **local simulation only, no deployment** | Multi-tenancy, HTTPS + reverse-proxy examples, private DB network, backup/restore, logs, metrics, checklist, DR | `docs/operations`, `docker/` | ⬜ |
+| 15 | Incident simulation | Duplicate imports, wrong lead assignment, failed automation, inaccurate forecast, slow reporting — reproduce, RCA, fix, regression test | `docs/incidents` | Incident 05 ✅ (real, fixed, regression-tested); 01–04 ⬜ |
+
+## Per-assessment acceptance criteria (same for all 15, Handbook §6)
+
+For every assessment the submission must show:
+
+1. It runs from the documented setup instructions.
+2. Business behaviour is enforced by backend/service, not only the UI.
+3. Automated tests pass; test output is captured.
+4. Invalid input and foreseeable failures return useful, **safe** errors (no stack traces/secrets).
+5. The learner can explain it and make a small change live.
+
+Evidence: commits, assessment README, test files + captured run, screenshots / Postman / logs.
+
+## Deliberate deviation from the handbook
+
+| Handbook item | What we do instead | Why |
+|---|---|---|
+| A14 "Deploy… secure domains, HTTPS" and §9 "live URL" | Local production-like simulation: Caddy/Nginx reverse-proxy example with local TLS, private Docker network for DB, backup/restore scripts, deployment checklist | Learner instruction: **no deployment**. Requires evaluator approval per Handbook §13 — mention this in the submission. |

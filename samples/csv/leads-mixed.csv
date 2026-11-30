@@ -1,0 +1,10 @@
+First Name,Last Name,Email,Phone,Company,Title,Lead Source,Employees,Country
+Ravi,Kumar,ravi.kumar@acme.example,98765 00011,Acme Industries Pvt Ltd,Director of Sales,referral,800,IN
+Ravi,Kumar,RAVI.KUMAR@ACME.EXAMPLE,,Acme Industries,Director,website,,IN
+,Patel,patel@nomail.example,,Patel Traders,Owner,website,,IN
+Jo,Smith,not-an-email,,Smith & Co,Analyst,cold_call,,US
+Lina,Haddad,,+971 50 123 4567,Desert Bloom LLC,Head of Ops,linkedin,45,AE
+Priya,Sharma,priya.sharma@northwind.example,,Northwind Traders,Head of Procurement,event,420,IN
+Dev,Anand,dev@orbit.example,12345,Orbit Analytics,Engineer,website,abc,IN
+Arjun,Mehtaa,arjun.m@bluesky.example,,BlueSky Retail,CTO,website,,IN
+=HYPERLINK("http://evil.example"),Hacker,hacker@evil.example,,Evil Corp,Intern,purchased_list,,US

@@ -1,0 +1,48 @@
+ result |                               name                               |                                                                        detail                                                                        
+--------+------------------------------------------------------------------+------------------------------------------------------------------------------------------------------------------------------------------------------
+ PASS   | a share must target exactly one user OR team                     | 23514 new row for relation "record_shares" violates check constraint "record_shares_one_target_chk"
+ PASS   | a user from another org cannot collaborate on an opportunity     | 23503 insert or update on table "opportunity_collaborators" violates foreign key constraint "opportunity_collaborators_user_id_organization_id_fkey"
+ PASS   | activity must be attached to at least one record                 | 23514 new row for relation "activities" violates check constraint "activities_has_parent_chk"
+ PASS   | audit log insert works                                           | ok
+ PASS   | audit log rows cannot be deleted without explicit purge flag     | 42501 audit_logs is append-only (DELETE blocked)
+ PASS   | audit log rows cannot be updated                                 | 42501 audit_logs is append-only (UPDATE blocked)
+ PASS   | automation attempts cannot exceed max_attempts                   | 23514 new row for relation "workflow_executions" violates check constraint "workflow_executions_attempts_chk"
+ PASS   | automation execution idempotency key is unique                   | 23505 duplicate key value violates unique constraint "workflow_executions_idempotency_key_key"
+ PASS   | cannot add a user to a team in another org                       | 23503 insert or update on table "team_members" violates foreign key constraint "team_members_user_id_organization_id_fkey"
+ PASS   | cannot share with a user in another org                          | 23503 insert or update on table "record_shares" violates foreign key constraint "record_shares_shared_with_user_id_organization_id_fkey"
+ PASS   | collaborator revenue splits cannot exceed 100%                   | 23514 collaborator split for opportunity 80000000-0000-4000-8000-000000000002 exceeds 100%
+ PASS   | company with linked opportunities cannot be hard-deleted         | 23503 update or delete on table "companies" violates foreign key constraint "opportunities_company_id_organization_id_fkey" on table "opportunities"
+ PASS   | contact can be linked to multiple companies                      | ok
+ PASS   | contact cannot be linked to a company in ANOTHER org             | 23503 insert or update on table "contact_companies" violates foreign key constraint "contact_companies_company_id_organization_id_fkey"
+ PASS   | contact cannot have two primary companies                        | 23505 duplicate key value violates unique constraint "contact_companies_one_primary_key"
+ PASS   | custom field value must hold exactly one typed value             | 23514 new row for relation "custom_field_values" violates check constraint "custom_field_values_one_value_chk"
+ PASS   | duplicate company domain in same org is rejected                 | 23505 duplicate key value violates unique constraint "companies_org_domain_normalized_live_key"
+ PASS   | duplicate contact email in same org is rejected                  | 23505 duplicate key value violates unique constraint "contacts_org_email_normalized_live_key"
+ PASS   | duplicate custom field key per entity type is rejected           | 23505 duplicate key value violates unique constraint "custom_field_definitions_organization_id_entity_type_key_key"
+ PASS   | duplicate lead email in same org is rejected                     | 23505 duplicate key value violates unique constraint "leads_org_email_normalized_live_key"
+ PASS   | email can be reused after the original contact is soft-deleted   | ok
+ PASS   | employment end date before start date is rejected                | 23514 new row for relation "contact_companies" violates check constraint "contact_companies_dates_chk"
+ PASS   | event causation depth is capped (loop prevention backstop)       | 23514 new row for relation "domain_events" violates check constraint "domain_events_depth_chk"
+ PASS   | lead marked CONVERTED without converted_at is rejected           | 23514 new row for relation "leads" violates check constraint "leads_converted_consistency_chk"
+ PASS   | negative deal amount is rejected                                 | 23514 new row for relation "opportunities" violates check constraint "opportunities_amount_chk"
+ PASS   | non-lowercase normalized email is rejected                       | 23514 new row for relation "leads" violates check constraint "leads_email_normalized_lower_chk"
+ PASS   | normalized phone must be E.164                                   | 23514 new row for relation "leads" violates check constraint "leads_phone_normalized_e164_chk"
+ PASS   | opportunity cannot reference a company in another org            | 23503 insert or update on table "opportunities" violates foreign key constraint "opportunities_company_id_organization_id_fkey"
+ PASS   | opportunity stage must belong to its own pipeline                | 23503 insert or update on table "opportunities" violates foreign key constraint "opportunities_stage_id_pipeline_id_fkey"
+ PASS   | org cannot have two default pipelines                            | 23505 duplicate key value violates unique constraint "pipelines_one_default_key"
+ PASS   | pipeline cannot have two stages at the same position             | 23505 duplicate key value violates unique constraint "pipeline_stages_pipeline_id_position_key"
+ PASS   | probability above 100 is rejected                                | 23514 new row for relation "opportunities" violates check constraint "opportunities_probability_chk"
+ PASS   | record owner must belong to the record org                       | 23503 insert or update on table "leads" violates foreign key constraint "leads_owner_id_organization_id_fkey"
+ PASS   | same contact email allowed in a DIFFERENT org (tenant isolation) | ok
+ PASS   | same contact-company link cannot be inserted twice               | 23505 duplicate key value violates unique constraint "contact_companies_pkey"
+ PASS   | same file imported twice in one org is rejected (Incident 1)     | 23505 duplicate key value violates unique constraint "import_jobs_organization_id_file_sha256_key"
+ PASS   | same rep cannot be added twice as collaborator                   | 23505 duplicate key value violates unique constraint "opportunity_collaborators_pkey"
+ PASS   | same webhook event id from same provider is stored only once     | 23505 duplicate key value violates unique constraint "webhook_events_provider_external_event_id_key"
+ PASS   | task DONE without completed_at is rejected                       | 23514 new row for relation "tasks" violates check constraint "tasks_done_consistency_chk"
+
+ passed | failed | total 
+--------+--------+-------
+     39 |      0 |    39
+
+DO
+ROLLBACK
