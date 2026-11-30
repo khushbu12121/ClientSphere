@@ -14,6 +14,7 @@ COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/
 RUN npm ci --workspace=@clientsphere/api --include-workspace-root=false --omit=dev --no-audit --no-fund && npm cache clean --force
 COPY --from=build /app/apps/api/dist apps/api/dist
+COPY docs/api/openapi.yaml docs/api/openapi.yaml
 USER node
 EXPOSE 4000
 HEALTHCHECK --interval=10s --timeout=3s --retries=6 \

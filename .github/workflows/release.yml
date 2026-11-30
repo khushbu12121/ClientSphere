@@ -1,0 +1,92 @@
+# ClientSphere release pipeline — SIMULATION (Assessment 11 / 14).
+#
+# What it does when you push a tag like v1.2.0 (or run it manually):
+#   1. Builds the api, worker (same image as api), web and intelligence images.
+#   2. Publishes them to GitHub Container Registry (ghcr.io) — ONLY if you set the repo
+#      variable PUBLISH_IMAGES=true. Otherwise images are built and kept as artifacts' metadata only.
+#   3. "Staging" = starts the whole stack with Docker Compose INSIDE the GitHub runner,
+#      runs smoke tests against localhost, then throws it away.
+# Nothing is deployed to any server, cloud, or domain. See docs/operations/release-and-rollback.md.
+name: Release (simulated staging)
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version label (e.g. v1.0.0-rc1)"
+        required: true
+        default: v0.0.0-manual
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  VERSION: ${{ github.event.inputs.version || github.ref_name }}
+  REGISTRY: ghcr.io
+
+jobs:
+  build-images:
+    name: Build (and optionally publish) images
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        include:
+          - { name: api, context: ., file: apps/api/Dockerfile }
+          - { name: web, context: ., file: apps/web/Dockerfile }
+          - { name: intelligence, context: apps/intelligence, file: apps/intelligence/Dockerfile }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Log in to GHCR
+        if: vars.PUBLISH_IMAGES == 'true'
+        uses: docker/login-action@v3
+        with: { registry: "${{ env.REGISTRY }}", username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      - name: Image name (lower-case owner)
+        id: img
+        run: echo "ref=${REGISTRY}/$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')/clientsphere-${{ matrix.name }}" >> "$GITHUB_OUTPUT"
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          push: ${{ vars.PUBLISH_IMAGES == 'true' }}
+          tags: |
+            ${{ steps.img.outputs.ref }}:${{ env.VERSION }}
+            ${{ steps.img.outputs.ref }}:sha-${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ env.VERSION }}
+            org.opencontainers.image.revision=${{ github.sha }}
+
+  staging-simulation:
+    name: Staging simulation (compose on the runner + smoke tests)
+    needs: build-images
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: staging-simulation # add "required reviewers" in repo settings to get a manual approval gate
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create a throwaway .env with random secrets
+        run: |
+          cp .env.example .env
+          rnd() { openssl rand -hex 32; }
+          sed -i "s|^JWT_ACCESS_SECRET=.*|JWT_ACCESS_SECRET=$(rnd)|" .env
+          sed -i "s|^INTELLIGENCE_INTERNAL_TOKEN=.*|INTELLIGENCE_INTERNAL_TOKEN=$(rnd)|" .env
+          sed -i "s|^WEBHOOK_SIGNING_SECRET=.*|WEBHOOK_SIGNING_SECRET=$(rnd)|" .env
+      - name: Start the stack
+        run: docker compose up -d --build
+      - name: Smoke tests
+        run: sh scripts/smoke-test.sh http://localhost:3100 http://localhost:4100
+      - name: Backup + restore drill
+        run: |
+          sh scripts/backup-db.sh ./backups
+          sh scripts/restore-db.sh "$(ls -t ./backups/*.dump | head -1)" --verify-only
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --no-color --tail=200
+      - name: Tear down
+        if: always()
+        run: docker compose down -v

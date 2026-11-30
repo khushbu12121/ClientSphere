@@ -1,0 +1,51 @@
+# Reverse proxy for the LOCAL production simulation (Assessment 14).
+# `tls internal` = Caddy creates its own local certificate authority. No public certificate,
+# no domain, nothing reachable from the internet.
+{
+	admin off
+	auto_https disable_redirects
+}
+
+localhost {
+	tls internal
+	encode zstd gzip
+
+	# Security headers for every response.
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+
+	# API docs are for developers only — not exposed through the public entry point.
+	@docs path /api/docs* /api/openapi.json
+	respond @docs 404
+
+	# Metrics are internal only (scraped on the private network).
+	@metrics path /metrics /api/metrics
+	respond @metrics 404
+
+	# Body size limit (CSV imports are ≤5 MB).
+	request_body {
+		max_size 6MB
+	}
+
+	# Everything goes to the Next.js web container, which proxies /api/* to the API
+	# on the private network (same origin → the httpOnly refresh cookie keeps working).
+	reverse_proxy web:3000 {
+		header_up X-Forwarded-Proto https
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}
+
+# Plain HTTP → HTTPS.
+http://localhost {
+	redir https://localhost:{$PROXY_HTTPS_PORT:8443}{uri} permanent
+}

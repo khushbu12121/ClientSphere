@@ -14,6 +14,7 @@ import type { Logger } from "./lib/logger.js";
 import { authenticate, errorHandler, notFoundHandler, requestId } from "./middleware/core.js";
 import { Metrics } from "./lib/metrics.js";
 import { crmRouter } from "./modules/index.js";
+import { docsRouter } from "./docs.js";
 import { IntelligenceClient } from "./integrations/intelligence.js";
 import { sandboxAdapters, type ProviderAdapters } from "./integrations/providers.js";
 import { publicRouter } from "./modules/webhooks.js";
@@ -74,6 +75,9 @@ export function createApp({ config, db, logger, intelligence, adapters = sandbox
   app.get("/metrics", (_req, res) => {
     res.type("text/plain").send(metrics.render());
   });
+
+  // ---- API documentation (Swagger UI at /api/docs, raw spec at /api/openapi.json) ----
+  app.use("/api", docsRouter());
 
   // ---- API v1 ----
   const v1 = Router();

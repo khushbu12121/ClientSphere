@@ -1,0 +1,56 @@
+# "Production-like" overrides — LOCAL SIMULATION ONLY (Assessment 14). Nothing is deployed.
+#
+#   docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#   then open https://localhost:8443  (Caddy's local CA — your browser will warn once; that is expected)
+#
+# Differences from the dev stack:
+#   * Only the reverse proxy publishes ports. Postgres, Redis, intelligence, API and web are private.
+#   * HTTPS terminates at Caddy; the refresh cookie gets the Secure flag.
+#   * No demo seed data; CPU/memory limits; JSON logs; restart policies.
+services:
+  postgres:
+    ports: !reset []
+    deploy: { resources: { limits: { cpus: "1.0", memory: 1g } } }
+  db-init:
+    environment:
+      SEED: "false"
+  redis:
+    ports: !reset []
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "noeviction"]
+    deploy: { resources: { limits: { cpus: "0.5", memory: 320m } } }
+  intelligence:
+    ports: !reset []
+    deploy: { resources: { limits: { cpus: "0.5", memory: 512m } } }
+  api:
+    ports: !reset []
+    environment:
+      NODE_ENV: production
+      COOKIE_SECURE: "true"
+      CORS_ORIGINS: https://localhost:${PROXY_HTTPS_PORT:-8443}
+      LOG_LEVEL: info
+    deploy: { resources: { limits: { cpus: "1.0", memory: 512m } } }
+  worker:
+    environment:
+      NODE_ENV: production
+    deploy: { resources: { limits: { cpus: "0.5", memory: 384m } } }
+  web:
+    ports: !reset []
+    deploy: { resources: { limits: { cpus: "0.5", memory: 384m } } }
+
+  proxy:
+    image: caddy:2-alpine
+    depends_on:
+      web: { condition: service_started }
+    ports:
+      - "127.0.0.1:${PROXY_HTTP_PORT:-8080}:80"
+      - "127.0.0.1:${PROXY_HTTPS_PORT:-8443}:443"
+    volumes:
+      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+    environment:
+      PROXY_HTTPS_PORT: ${PROXY_HTTPS_PORT:-8443}
+    networks: [app]
+    restart: unless-stopped
+
+volumes:
+  caddydata:

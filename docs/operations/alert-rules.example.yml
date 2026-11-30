@@ -1,0 +1,24 @@
+# Example Prometheus alert rules for ClientSphere (not run in this local project).
+groups:
+  - name: clientsphere-api
+    rules:
+      - alert: HighErrorRate
+        expr: sum(rate(api_http_requests_total{status=~"5.."}[5m])) / sum(rate(api_http_requests_total[5m])) > 0.05
+        for: 5m
+        labels: { severity: page }
+        annotations: { summary: "API 5xx rate above 5%", runbook: "docs/operations/monitoring.md" }
+      - alert: SlowRequests
+        expr: histogram_quantile(0.95, sum(rate(api_http_request_duration_seconds_bucket[5m])) by (le)) > 1
+        for: 10m
+        labels: { severity: ticket }
+        annotations: { summary: "API p95 latency above 1s" }
+      - alert: ApiDown
+        expr: up{job="clientsphere-api"} == 0
+        for: 2m
+        labels: { severity: page }
+        annotations: { summary: "API not scrapeable / not ready", runbook: "docs/operations/disaster-recovery.md" }
+      - alert: ApiMemoryHigh
+        expr: process_resident_memory_bytes{job="clientsphere-api"} > 450e6
+        for: 10m
+        labels: { severity: ticket }
+        annotations: { summary: "API memory close to its 512 MB limit" }

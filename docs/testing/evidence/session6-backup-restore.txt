@@ -1,0 +1,21 @@
+# Session 6 — backup/restore check (build sandbox, 2026-11-30T06:09:16Z)
+# 'docker' replaced by a test stand-in that runs the same commands against the local PostgreSQL (no Docker daemon in the sandbox).
+Backing up to /tmp/csbk/clientsphere-20261130-113916.dump ...
+OK: 248K  checksum: /tmp/csbk/clientsphere-20261130-113916.dump.sha256
+clientsphere-20261130-113916.dump: OK
+table counts (restored vs live):
+organizations=2	organizations=2
+users=10	users=10
+leads=11	leads=11
+contacts=8	contacts=8
+companies=7	companies=7
+opportunities=11	opportunities=11
+activities=7	activities=7
+tasks=5	tasks=5
+audit_logs=1	audit_logs=1
+RESTORE VERIFIED: the backup restores cleanly and matches the live row counts.
+--- corrupted copy:
+bad.dump: FAILED
+sha256sum: WARNING: 1 computed checksum did NOT match
+Checksum mismatch — backup is corrupted
+exit code: 1

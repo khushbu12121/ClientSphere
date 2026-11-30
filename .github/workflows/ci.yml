@@ -1,0 +1,221 @@
+# ClientSphere CI — runs on every push and pull request (Assessment 11).
+# Nothing is deployed. All databases/caches are throwaway GitHub service containers.
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: "24"
+  PYTHON_VERSION: "3.12"
+  # Test-only values. Not real secrets.
+  PG_URL_BASE: postgresql://clientsphere:ci-only-password@localhost:5432
+
+jobs:
+  # ------------------------------------------------------------------ fast checks
+  lint-typecheck:
+    name: Lint, typecheck, API spec
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: npm }
+      - run: npm ci
+      - run: npm run api:lint
+      - run: npm run web:lint
+      - run: npm run api:typecheck
+      - run: npm run web:typecheck
+      - name: Validate OpenAPI spec
+        run: npm run docs:validate
+      - name: Postman collection is up to date with the spec
+        run: |
+          npm run -s docs:postman
+          git diff --exit-code -- docs/api/ClientSphere.postman_collection.json \
+            || (echo "::error::Run 'npm run docs:postman' and commit the result"; exit 1)
+
+  # ------------------------------------------------------------------ database
+  database:
+    name: Database migrations + integrity tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: clientsphere, POSTGRES_PASSWORD: ci-only-password, POSTGRES_DB: clientsphere_dbtest }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U clientsphere" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://clientsphere:ci-only-password@localhost:5432/clientsphere_dbtest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: npm }
+      - run: npm ci
+      - name: Apply migrations + seed
+        run: npm run db:migrate
+      - name: Migrations are idempotent (second run applies nothing)
+        run: npm run db:migrate
+      - name: Integrity tests (39 SQL tests, rolled back)
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/tests/integrity.test.sql
+
+  # ------------------------------------------------------------------ API
+  api-tests:
+    name: API tests (Vitest + Supertest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: clientsphere, POSTGRES_PASSWORD: ci-only-password, POSTGRES_DB: postgres }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U clientsphere" --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://clientsphere:ci-only-password@localhost:5432/clientsphere_test
+      TEST_REDIS_URL: redis://localhost:6379
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: npm }
+      - run: npm ci
+      - run: npm run api:test
+      - run: npm run api:build
+
+  # ------------------------------------------------------------------ Python
+  intelligence-tests:
+    name: Intelligence service (pytest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults: { run: { working-directory: apps/intelligence } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "${{ env.PYTHON_VERSION }}", cache: pip, cache-dependency-path: apps/intelligence/requirements*.txt }
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -q
+
+  # ------------------------------------------------------------------ web
+  web-tests:
+    name: Web unit tests + production build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: npm }
+      - run: npm ci
+      - run: npm run web:test
+      - run: npm run web:build
+
+  # ------------------------------------------------------------------ end-to-end
+  e2e:
+    name: End-to-end (Playwright, full stack)
+    needs: [api-tests, web-tests, intelligence-tests]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: clientsphere, POSTGRES_PASSWORD: change-me-local-only, POSTGRES_DB: clientsphere_e2e }
+        ports: ["55432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U clientsphere" --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["56379:6379"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: npm }
+      - uses: actions/setup-python@v5
+        with: { python-version: "${{ env.PYTHON_VERSION }}", cache: pip, cache-dependency-path: apps/intelligence/requirements*.txt }
+      - run: npm ci
+      - run: pip install -r apps/intelligence/requirements.txt
+      - run: npx playwright install --with-deps chromium
+        working-directory: apps/web
+      - name: Build API + web (web proxies /api to the e2e API port)
+        run: |
+          npm run api:build
+          API_INTERNAL_URL=http://127.0.0.1:14100 npm run web:build
+      - name: Start stack and run Playwright
+        run: sh scripts/e2e-local.sh
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            apps/web/playwright-report
+            apps/web/test-results
+          retention-days: 7
+
+  # ------------------------------------------------------------------ security
+  security:
+    name: Security scans
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 } # gitleaks scans the history
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: npm }
+      - uses: actions/setup-python@v5
+        with: { python-version: "${{ env.PYTHON_VERSION }}" }
+      - run: npm ci
+      - name: npm audit (fail on high / critical, production deps)
+        run: npm audit --omit=dev --audit-level=high
+      - name: pip-audit (Python dependencies)
+        run: |
+          pip install pip-audit
+          pip-audit -r apps/intelligence/requirements.txt
+      - name: Secret scan (gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  codeql:
+    name: CodeQL (static analysis)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions: { contents: read, security-events: write }
+    strategy:
+      matrix:
+        language: [javascript-typescript, python]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v3
+        with: { languages: "${{ matrix.language }}" }
+      - uses: github/codeql-action/analyze@v3
+
+  # ------------------------------------------------------------------ containers
+  docker-build:
+    name: Docker images build + compose config
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare .env from the example (placeholders only)
+        run: cp .env.example .env
+      - name: Validate compose files
+        run: |
+          docker compose config -q
+          docker compose -f docker-compose.yml -f docker-compose.prod.yml config -q
+      - uses: docker/setup-buildx-action@v3
+      - name: Build all images (not pushed)
+        run: docker compose build

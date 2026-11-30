@@ -1,0 +1,561 @@
+openapi: 3.0.3
+info:
+  title: ClientSphere CRM API
+  version: 1.0.0
+  description: |
+    REST API of ClientSphere — an enterprise CRM learner project (runs locally only).
+
+    **Authentication.** `POST /auth/login` returns a short-lived JWT access token (15 min) and sets an
+    httpOnly refresh cookie (`cs_refresh`). Send the token as `Authorization: Bearer <token>`.
+    `POST /auth/refresh` (cookie + header `x-requested-with: ClientSphere`) rotates the refresh token.
+
+    **Authorization.** Every endpoint checks a role permission (listed per operation as
+    `x-permission`) AND record-level visibility (organization, team, owner, shares, deal team).
+    Records you may not see return **404**, not 403.
+
+    **Conventions.** Pagination `?page&pageSize` (max 100) → `{data, meta}`. Sorting `?sort=field:asc|desc`
+    (whitelisted fields only). Updates need the current `version` (optimistic locking → 409 `VERSION_CONFLICT`).
+    Dates without time are `YYYY-MM-DD`. Every response has an `x-request-id` header.
+
+    **Sandbox.** Email, calendar and telephony integrations are sandboxes/mocks — nothing is delivered.
+  contact: { name: ClientSphere learner project }
+servers:
+  - url: http://localhost:4100/api/v1
+    description: Local (direct to API)
+  - url: http://localhost:3100/api/v1
+    description: Local (through the web app proxy)
+tags:
+  - { name: Auth }
+  - { name: Leads }
+  - { name: Contacts }
+  - { name: Companies }
+  - { name: Opportunities }
+  - { name: Pipelines }
+  - { name: Activities }
+  - { name: Tasks }
+  - { name: Imports }
+  - { name: Automation }
+  - { name: Integrations, description: All sandbox / mock }
+  - { name: Webhooks, description: "Public, HMAC-signed (no JWT)" }
+  - { name: Analytics }
+  - { name: Records, description: "Custom fields, sharing, audit, users" }
+  - { name: Probes }
+security:
+  - bearerAuth: []
+
+paths:
+  # ------------------------------------------------------------------ auth
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Log in
+      security: []
+      description: Rate limited per IP + email (20 / 15 min). 5 wrong passwords lock the account for 15 minutes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LoginRequest" }
+            example: { email: manager@clientsphere.local, password: Demo@12345 }
+      responses:
+        "200":
+          description: Logged in. Sets the `cs_refresh` httpOnly cookie.
+          headers:
+            Set-Cookie: { schema: { type: string }, description: "cs_refresh=…; HttpOnly; SameSite=Strict; Path=/api/v1/auth" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LoginResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/InvalidCredentials" }
+        "423": { description: Account locked, content: { application/json: { schema: { $ref: "#/components/schemas/Error" }, example: { error: { code: ACCOUNT_LOCKED, message: Too many failed attempts. Try again later., requestId: 9f1c2…, details: { retryAfterSeconds: 812 } } } } } }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Rotate the refresh token and get a new access token
+      security: [refreshCookie: []]
+      parameters: [{ $ref: "#/components/parameters/CsrfHeader" }]
+      description: Reusing an already-rotated token revokes the whole session family (theft detection) → 401 `TOKEN_REUSED`.
+      responses:
+        "200": { description: New access token (and rotated cookie), content: { application/json: { schema: { $ref: "#/components/schemas/TokenResponse" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { description: Missing x-requested-with header (CSRF defence), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Revoke this session (idempotent)
+      security: [refreshCookie: []]
+      parameters: [{ $ref: "#/components/parameters/CsrfHeader" }]
+      responses: { "204": { description: Logged out } }
+  /auth/logout-all:
+    post:
+      tags: [Auth]
+      summary: Revoke every session of the current user
+      responses: { "200": { description: Sessions revoked, content: { application/json: { schema: { type: object, properties: { revokedSessions: { type: integer } } } } } } }
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Current user, teams and permissions
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Me" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /auth/change-password:
+    post:
+      tags: [Auth]
+      summary: Change password (policy enforced; other sessions revoked)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [currentPassword, newPassword], properties: { currentPassword: { type: string }, newPassword: { type: string, description: "≥10 chars, upper, lower, digit, symbol; not your email name" } } } } } }
+      responses:
+        "204": { description: Changed }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/InvalidCredentials" }
+
+  # ------------------------------------------------------------------ leads
+  /leads:
+    get:
+      tags: [Leads]
+      summary: List leads
+      x-permission: lead:read
+      parameters:
+        - { $ref: "#/components/parameters/Page" }
+        - { $ref: "#/components/parameters/PageSize" }
+        - { $ref: "#/components/parameters/Search" }
+        - { name: sort, in: query, schema: { type: string, example: "createdAt:desc" }, description: "createdAt | updatedAt | score | lastName | status, with :asc or :desc" }
+        - { name: status, in: query, schema: { type: string, example: "NEW,QUALIFIED" }, description: Comma-separated statuses }
+        - { name: source, in: query, schema: { type: string } }
+        - { name: ownerId, in: query, schema: { type: string, example: me }, description: "`me`, `unassigned` or a user id" }
+        - { name: minScore, in: query, schema: { type: integer, minimum: 0, maximum: 100 } }
+        - { name: createdFrom, in: query, schema: { type: string, format: date-time } }
+        - { name: createdTo, in: query, schema: { type: string, format: date-time } }
+      responses:
+        "200": { description: A page of leads, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/Page" }, { type: object, properties: { data: { type: array, items: { $ref: "#/components/schemas/Lead" } } } }] } } } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [Leads]
+      summary: Create a lead
+      x-permission: lead:write (assigning to someone else needs lead:assign)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LeadInput" }
+            example: { firstName: Esha, lastName: Gupta, email: esha@example.com, phone: "+91 98765 11111", companyName: Example Ltd, source: website }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { type: object, properties: { data: { $ref: "#/components/schemas/Lead" } } } } } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "409": { $ref: "#/components/responses/Duplicate" }
+  /leads/{id}:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    get:
+      tags: [Leads]
+      summary: Get a lead (includes customFields)
+      x-permission: lead:read
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, properties: { data: { $ref: "#/components/schemas/Lead" } } } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [Leads]
+      summary: Update a lead (converted leads are read-only)
+      x-permission: lead:write + edit rights on the record
+      requestBody: { required: true, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/LeadInputPartial" }, { $ref: "#/components/schemas/Versioned" }] }, example: { status: CONTACTED, version: 1 } } } }
+      responses:
+        "200": { description: Updated, content: { application/json: { schema: { type: object, properties: { data: { $ref: "#/components/schemas/Lead" } } } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/VersionConflict" }
+    delete:
+      tags: [Leads]
+      summary: Soft-delete a lead
+      x-permission: lead:delete
+      responses: { "204": { description: Deleted }, "404": { $ref: "#/components/responses/NotFound" } }
+  /leads/{id}/assign:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    post:
+      tags: [Leads]
+      summary: Assign to an active sales user in the same organization
+      x-permission: lead:assign
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [ownerId, version], properties: { ownerId: { type: string, format: uuid }, version: { type: integer } } } } } }
+      responses:
+        "200": { description: Assigned, content: { application/json: { schema: { type: object, properties: { data: { $ref: "#/components/schemas/Lead" } } } } } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "409": { $ref: "#/components/responses/VersionConflict" }
+  /leads/{id}/convert:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    post:
+      tags: [Leads]
+      summary: Convert to contact + company (+ opportunity) in one transaction
+      description: Reuses an existing contact with the same email. Converting twice → 409.
+      x-permission: lead:write + contact:write (+ opportunity:write)
+      requestBody: { content: { application/json: { schema: { type: object, properties: { companyId: { type: string, format: uuid }, createOpportunity: { type: object, required: [name], properties: { name: { type: string }, amount: { type: number }, expectedCloseDate: { type: string, format: date } } } } }, example: { createOpportunity: { name: BlueSky POS, amount: 25000, expectedCloseDate: "2027-01-31" } } } } }
+      responses:
+        "200": { description: Converted, content: { application/json: { schema: { type: object, properties: { data: { type: object, properties: { contactId: { type: string }, companyId: { type: string, nullable: true }, opportunityId: { type: string, nullable: true }, reusedContact: { type: boolean }, lead: { $ref: "#/components/schemas/Lead" } } } } } } } }
+        "409": { description: Already converted / unqualified, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  # ------------------------------------------------------------------ contacts & companies
+  /contacts:
+    get:
+      tags: [Contacts]
+      summary: List contacts
+      x-permission: contact:read (phone hidden for MARKETING)
+      parameters: [{ $ref: "#/components/parameters/Page" }, { $ref: "#/components/parameters/PageSize" }, { $ref: "#/components/parameters/Search" }, { name: sort, in: query, schema: { type: string, example: "lastName:asc" } }, { name: companyId, in: query, schema: { type: string, format: uuid } }, { name: ownerId, in: query, schema: { type: string } }]
+      responses: { "200": { description: A page of contacts, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/Page" }, { type: object, properties: { data: { type: array, items: { $ref: "#/components/schemas/Contact" } } } }] } } } } }
+    post:
+      tags: [Contacts]
+      summary: Create a contact (optionally linked to companies)
+      x-permission: contact:write
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ContactInput" } } } }
+      responses: { "201": { description: Created }, "400": { $ref: "#/components/responses/ValidationError" }, "409": { $ref: "#/components/responses/Duplicate" } }
+  /contacts/{id}:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    get:
+      tags: [Contacts]
+      summary: Contact profile with companies, opportunities, activities
+      description: Writes a SENSITIVE_READ audit row listing the personal fields shown.
+      x-permission: contact:read
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: object, properties: { data: { $ref: "#/components/schemas/Contact" } } } } } }, "404": { $ref: "#/components/responses/NotFound" } }
+    patch:
+      tags: [Contacts]
+      summary: Update a contact
+      requestBody: { required: true, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/ContactInput" }, { $ref: "#/components/schemas/Versioned" }] } } } }
+      responses: { "200": { description: Updated }, "409": { $ref: "#/components/responses/VersionConflict" } }
+    delete:
+      tags: [Contacts]
+      summary: Soft-delete
+      x-permission: contact:delete
+      responses: { "204": { description: Deleted } }
+  /contacts/{id}/companies:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    post:
+      tags: [Contacts]
+      summary: Link the contact to a company (many-to-many)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [companyId], properties: { companyId: { type: string, format: uuid }, isPrimary: { type: boolean }, jobTitle: { type: string }, startedAt: { type: string, format: date }, endedAt: { type: string, format: date } } } } } }
+      responses: { "201": { description: Linked }, "409": { $ref: "#/components/responses/Duplicate" } }
+  /contacts/{id}/companies/{companyId}:
+    parameters: [{ $ref: "#/components/parameters/Id" }, { name: companyId, in: path, required: true, schema: { type: string, format: uuid } }]
+    delete: { tags: [Contacts], summary: Unlink, responses: { "204": { description: Unlinked }, "404": { $ref: "#/components/responses/NotFound" } } }
+  /companies:
+    get:
+      tags: [Companies]
+      summary: List companies
+      x-permission: company:read
+      parameters: [{ $ref: "#/components/parameters/Page" }, { $ref: "#/components/parameters/PageSize" }, { $ref: "#/components/parameters/Search" }, { name: sort, in: query, schema: { type: string, example: "name:asc" } }, { name: industry, in: query, schema: { type: string } }]
+      responses: { "200": { description: A page of companies, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/Page" }, { type: object, properties: { data: { type: array, items: { $ref: "#/components/schemas/Company" } } } }] } } } } }
+    post:
+      tags: [Companies]
+      summary: Create a company (domain is the dedup key)
+      x-permission: company:write
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/CompanyInput" } } } }
+      responses: { "201": { description: Created }, "409": { $ref: "#/components/responses/Duplicate" } }
+  /companies/{id}:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    get: { tags: [Companies], summary: Company profile with contacts and opportunities, responses: { "200": { description: OK, content: { application/json: { schema: { type: object, properties: { data: { $ref: "#/components/schemas/Company" } } } } } }, "404": { $ref: "#/components/responses/NotFound" } } }
+    patch: { tags: [Companies], summary: Update (annualRevenue is read-only for reps → 403 FIELD_RESTRICTED), requestBody: { required: true, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/CompanyInput" }, { $ref: "#/components/schemas/Versioned" }] } } } }, responses: { "200": { description: Updated }, "403": { $ref: "#/components/responses/Forbidden" } } }
+    delete: { tags: [Companies], summary: Soft-delete (409 while open opportunities exist), responses: { "204": { description: Deleted }, "409": { description: Has open deals } } }
+
+  # ------------------------------------------------------------------ opportunities
+  /opportunities:
+    get:
+      tags: [Opportunities]
+      summary: List opportunities
+      x-permission: opportunity:read
+      parameters: [{ $ref: "#/components/parameters/Page" }, { $ref: "#/components/parameters/PageSize" }, { $ref: "#/components/parameters/Search" }, { name: sort, in: query, schema: { type: string, example: "amount:desc" } }, { name: status, in: query, schema: { type: string, enum: [open, won, lost] } }, { name: pipelineId, in: query, schema: { type: string } }, { name: stageId, in: query, schema: { type: string } }, { name: ownerId, in: query, schema: { type: string } }, { name: companyId, in: query, schema: { type: string } }, { name: closingFrom, in: query, schema: { type: string, format: date } }, { name: closingTo, in: query, schema: { type: string, format: date } }, { name: minAmount, in: query, schema: { type: number } }]
+      responses: { "200": { description: A page of opportunities, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/Page" }, { type: object, properties: { data: { type: array, items: { $ref: "#/components/schemas/Opportunity" } } } }] } } } } }
+    post:
+      tags: [Opportunities]
+      summary: Create an opportunity
+      x-permission: opportunity:write
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/OpportunityInput" }, example: { name: Huge deal, amount: 75000, expectedCloseDate: "2027-01-31", companyId: 50000000-0000-4000-8000-000000000001 } } } }
+      responses: { "201": { description: Created }, "400": { $ref: "#/components/responses/ValidationError" } }
+  /opportunities/{id}:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    get: { tags: [Opportunities], summary: "Deal with stage, company, collaborators, contacts, stage history", responses: { "200": { description: OK, content: { application/json: { schema: { type: object, properties: { data: { $ref: "#/components/schemas/Opportunity" } } } } } }, "404": { $ref: "#/components/responses/NotFound" } } }
+    patch: { tags: [Opportunities], summary: Update fields (reassigning needs manager/admin), requestBody: { required: true, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/OpportunityInput" }, { $ref: "#/components/schemas/Versioned" }] } } } }, responses: { "200": { description: Updated }, "409": { $ref: "#/components/responses/VersionConflict" } } }
+    delete: { tags: [Opportunities], summary: Soft-delete, x-permission: opportunity:delete, responses: { "204": { description: Deleted } } }
+  /opportunities/{id}/stage:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    patch:
+      tags: [Opportunities]
+      summary: Move to another stage (Kanban)
+      description: Same pipeline only. LOST needs `lostReason`. WON/LOST set closedAt and probability 100/0. Reopening a closed deal needs `opportunity:reopen`. Emits OPPORTUNITY_STAGE_CHANGED.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [stageId, version], properties: { stageId: { type: string, format: uuid }, version: { type: integer }, lostReason: { type: string, minLength: 3 } } }, example: { stageId: 41000000-0000-4000-8000-000000000004, version: 1 } } } }
+      responses: { "200": { description: Moved }, "400": { description: INVALID_TRANSITION or missing lostReason }, "403": { $ref: "#/components/responses/Forbidden" }, "409": { $ref: "#/components/responses/VersionConflict" } }
+  /opportunities/{id}/collaborators:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    post: { tags: [Opportunities], summary: Add a rep to the deal team (owner/manager), requestBody: { required: true, content: { application/json: { schema: { type: object, required: [userId], properties: { userId: { type: string, format: uuid }, role: { type: string }, splitPercent: { type: integer, minimum: 0, maximum: 100 } } } } } }, responses: { "201": { description: Added }, "409": { $ref: "#/components/responses/Duplicate" } } }
+  /opportunities/{id}/collaborators/{userId}:
+    parameters: [{ $ref: "#/components/parameters/Id" }, { name: userId, in: path, required: true, schema: { type: string, format: uuid } }]
+    delete: { tags: [Opportunities], summary: Remove from the deal team, responses: { "204": { description: Removed } } }
+  /opportunities/{id}/contacts:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    post: { tags: [Opportunities], summary: Attach a contact, requestBody: { required: true, content: { application/json: { schema: { type: object, required: [contactId], properties: { contactId: { type: string, format: uuid }, role: { type: string } } } } } }, responses: { "201": { description: Attached } } }
+  /pipelines:
+    get: { tags: [Pipelines], summary: Pipelines with ordered stages, x-permission: opportunity:read, responses: { "200": { description: OK } } }
+  /pipelines/{id}/board:
+    parameters: [{ $ref: "#/components/parameters/Id" }, { name: perStage, in: query, schema: { type: integer, default: 50, maximum: 200 } }]
+    get: { tags: [Pipelines], summary: "Kanban columns with count, total and cards", responses: { "200": { description: OK } } }
+
+  # ------------------------------------------------------------------ activities & tasks
+  /activities:
+    get:
+      tags: [Activities]
+      summary: Activity timeline (filter by the record)
+      x-permission: activity:read
+      parameters: [{ $ref: "#/components/parameters/Page" }, { $ref: "#/components/parameters/PageSize" }, { name: leadId, in: query, schema: { type: string } }, { name: contactId, in: query, schema: { type: string } }, { name: companyId, in: query, schema: { type: string } }, { name: opportunityId, in: query, schema: { type: string } }, { name: type, in: query, schema: { type: string, enum: [CALL, MEETING, EMAIL, NOTE, FOLLOW_UP] } }]
+      responses: { "200": { description: Newest first } }
+    post:
+      tags: [Activities]
+      summary: Log a call, meeting, email, note or follow-up
+      x-permission: activity:write
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ActivityInput" } } } }
+      responses: { "201": { description: Created (emits ACTIVITY_CREATED) }, "400": { $ref: "#/components/responses/ValidationError" } }
+  /activities/{id}:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    get: { tags: [Activities], summary: Get, responses: { "200": { description: OK } } }
+    patch: { tags: [Activities], summary: Edit (author or manager), responses: { "200": { description: Updated } } }
+    delete: { tags: [Activities], summary: Delete (author or admin), responses: { "204": { description: Deleted } } }
+  /tasks:
+    get:
+      tags: [Tasks]
+      summary: List tasks
+      x-permission: task:read
+      parameters: [{ $ref: "#/components/parameters/Page" }, { $ref: "#/components/parameters/PageSize" }, { name: status, in: query, schema: { type: string, example: "OPEN,IN_PROGRESS" } }, { name: overdue, in: query, schema: { type: boolean } }, { name: assigneeId, in: query, schema: { type: string } }, { name: priority, in: query, schema: { type: string } }]
+      responses: { "200": { description: OK } }
+    post: { tags: [Tasks], summary: "Create (reps → self, managers → team, admins → anyone)", requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/TaskInput" } } } }, responses: { "201": { description: Created }, "403": { $ref: "#/components/responses/Forbidden" } } }
+  /tasks/reminders/due:
+    get: { tags: [Tasks], summary: My tasks whose reminder time has passed, responses: { "200": { description: OK } } }
+  /tasks/{id}:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    get: { tags: [Tasks], summary: Get, responses: { "200": { description: OK } } }
+    patch: { tags: [Tasks], summary: "Update (status DONE sets completedAt)", responses: { "200": { description: Updated } } }
+    delete: { tags: [Tasks], summary: Delete, responses: { "204": { description: Deleted } } }
+
+  # ------------------------------------------------------------------ imports
+  /imports:
+    get: { tags: [Imports], summary: Import history (own; admins see all), x-permission: lead:import, responses: { "200": { description: OK } } }
+    post:
+      tags: [Imports]
+      summary: Upload a CSV → analyzed preview (same content again returns the same job)
+      x-permission: lead:import
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ImportRequest" }
+            example: { fileName: leads.csv, csvText: "First Name,Last Name,Email\nAsha,Rao,asha@example.com\n", columnMapping: { First Name: first_name, Last Name: last_name, Email: email }, defaultCountry: IN }
+      responses:
+        "201": { description: New import analyzed, content: { application/json: { schema: { type: object, properties: { data: { $ref: "#/components/schemas/ImportJob" }, reused: { type: boolean, example: false } } } } } }
+        "200": { description: "Same file already uploaded — existing job returned (`reused: true`)" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "503": { $ref: "#/components/responses/DependencyUnavailable" }
+  /imports/{id}:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    get: { tags: [Imports], summary: Import summary, responses: { "200": { description: OK } } }
+  /imports/{id}/rows:
+    parameters: [{ $ref: "#/components/parameters/Id" }, { name: status, in: query, schema: { type: string, enum: [VALID, INVALID, DUPLICATE, IMPORTED, SKIPPED] } }]
+    get: { tags: [Imports], summary: Preview / result rows with errors and duplicate candidates, responses: { "200": { description: OK } } }
+  /imports/{id}/commit:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    post: { tags: [Imports], summary: Import the valid rows (one transaction; idempotent), responses: { "200": { description: "Committed (`alreadyCommitted: true` on repeat)", content: { application/json: { schema: { type: object, properties: { imported: { type: integer }, skippedAsDuplicate: { type: integer }, alreadyCommitted: { type: boolean } } } } } } } }
+  /imports/{id}/errors.csv:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    get: { tags: [Imports], summary: Invalid / duplicate / skipped rows as CSV (formula-safe), responses: { "200": { description: CSV file, content: { text/csv: { schema: { type: string } } } } } }
+
+  # ------------------------------------------------------------------ automation
+  /workflows:
+    get: { tags: [Automation], summary: Workflows with execution counts, x-permission: workflow:read, responses: { "200": { description: OK } } }
+    post:
+      tags: [Automation]
+      summary: Create a workflow
+      x-permission: workflow:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WorkflowInput" }
+            example: { name: Route web leads, trigger: LEAD_CREATED, conditions: [{ field: owner_id, op: is_empty }, { field: source, op: in, value: [website] }], actions: [{ type: assign_owner, userId: 10000000-0000-4000-8000-000000000003 }, { type: create_task, title: Contact new web lead, dueInHours: 24 }] }
+      responses: { "201": { description: Created }, "400": { $ref: "#/components/responses/ValidationError" } }
+  /workflows/{id}:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    get: { tags: [Automation], summary: Get, responses: { "200": { description: OK } } }
+    patch: { tags: [Automation], summary: Update (e.g. pause with isActive false), responses: { "200": { description: Updated } } }
+    delete: { tags: [Automation], summary: Delete (deactivates if it has history), responses: { "204": { description: Deleted } } }
+  /automation/executions:
+    get: { tags: [Automation], summary: Execution history / failure log, parameters: [{ name: status, in: query, schema: { type: string, enum: [PENDING, RUNNING, SUCCEEDED, FAILED, SKIPPED, DEAD] } }, { name: workflowId, in: query, schema: { type: string } }, { name: entityId, in: query, schema: { type: string } }], responses: { "200": { description: OK } } }
+  /automation/executions/{id}:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    get: { tags: [Automation], summary: "Execution with trigger, causation depth, results", responses: { "200": { description: OK } } }
+  /automation/executions/{id}/retry:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    post: { tags: [Automation], summary: Manual retry of a FAILED or DEAD execution, x-permission: workflow:write, responses: { "202": { description: Queued for retry }, "409": { description: Not retryable } } }
+
+  # ------------------------------------------------------------------ integrations
+  /integrations:
+    get: { tags: [Integrations], summary: Status of each sandbox integration, responses: { "200": { description: OK } } }
+  /integrations/{kind}:
+    parameters: [{ name: kind, in: path, required: true, schema: { type: string, enum: [EMAIL_SANDBOX, CALENDAR_SANDBOX, TELEPHONY_MOCK, WEBHOOK_INBOUND, LEAD_CAPTURE] } }]
+    patch: { tags: [Integrations], summary: Connect / disconnect (admin), requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { status: { type: string, enum: [CONNECTED, DISCONNECTED] } } } } } }, responses: { "200": { description: OK }, "403": { $ref: "#/components/responses/Forbidden" } } }
+  /integrations/logs:
+    get: { tags: [Integrations], summary: Per-attempt integration log (admin), responses: { "200": { description: OK } } }
+  /integrations/webhook-secret:
+    get: { tags: [Integrations], summary: "This org's webhook signing secret (admin, audited)", responses: { "200": { description: OK } } }
+  /integrations/email/send:
+    post:
+      tags: [Integrations]
+      summary: Send a SANDBOX email (stored, never delivered)
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [subject], properties: { contactId: { type: string }, leadId: { type: string }, subject: { type: string }, body: { type: string }, opportunityId: { type: string } } } } } }
+      responses: { "201": { description: Recorded }, "200": { description: Duplicate Idempotency-Key — first result returned }, "409": { description: Recipient opted out / integration disconnected }, "503": { $ref: "#/components/responses/DependencyUnavailable" } }
+  /integrations/email/outbox:
+    get: { tags: [Integrations], summary: Sandbox outbox, responses: { "200": { description: OK } } }
+  /integrations/calendar/events:
+    post: { tags: [Integrations], summary: Create a SANDBOX calendar event (+ MEETING activity), parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }], responses: { "201": { description: Created } } }
+  /integrations/telephony/calls:
+    post: { tags: [Integrations], summary: Start a MOCK call, responses: { "202": { description: Ringing (mock) } } }
+  /integrations/consents:
+    get: { tags: [Integrations], summary: Consent history and current state, parameters: [{ name: leadId, in: query, schema: { type: string } }, { name: contactId, in: query, schema: { type: string } }], responses: { "200": { description: OK } } }
+    post: { tags: [Integrations], summary: Record consent (latest wins), requestBody: { required: true, content: { application/json: { schema: { type: object, required: [channel, granted, source], properties: { leadId: { type: string }, contactId: { type: string }, channel: { type: string, enum: [EMAIL, PHONE, SMS] }, granted: { type: boolean }, source: { type: string } } } } } }, responses: { "201": { description: Recorded } } }
+
+  # ------------------------------------------------------------------ webhooks (public)
+  /webhooks/{orgSlug}/telephony-mock:
+    parameters: [{ name: orgSlug, in: path, required: true, schema: { type: string, example: acme } }, { $ref: "#/components/parameters/Signature" }]
+    post:
+      tags: [Webhooks]
+      summary: Inbound telephony event (HMAC-signed)
+      security: []
+      description: "`call.completed` logs a CALL activity on the contact/lead with that phone number. Duplicate `id` → 200 `{duplicate: true}`, processed once. Bad signature or timestamp older than 5 min → 401."
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/WebhookEvent" }, example: { id: evt_123, type: call.completed, data: { callId: call_1, direction: outbound, from: "+10000000000", to: "+91 98765 43210", durationSeconds: 360 } } } } }
+      responses: { "200": { description: Received }, "401": { $ref: "#/components/responses/Unauthorized" }, "404": { $ref: "#/components/responses/NotFound" } }
+  /public/lead-capture/{orgSlug}:
+    parameters: [{ name: orgSlug, in: path, required: true, schema: { type: string, example: acme } }, { $ref: "#/components/parameters/Signature" }]
+    post:
+      tags: [Webhooks]
+      summary: Website form submission (HMAC-signed)
+      security: []
+      description: Always answers 202 (never reveals whether the email already exists). Idempotent per `submissionId`.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [submissionId, firstName, lastName, marketingConsent], properties: { submissionId: { type: string }, firstName: { type: string }, lastName: { type: string }, email: { type: string }, phone: { type: string }, company: { type: string }, jobTitle: { type: string }, marketingConsent: { type: boolean }, page: { type: string } } } } } }
+      responses: { "202": { description: Accepted }, "400": { $ref: "#/components/responses/ValidationError" }, "401": { $ref: "#/components/responses/Unauthorized" } }
+
+  # ------------------------------------------------------------------ analytics & records
+  /dashboard:
+    get: { tags: [Analytics], summary: Dashboard KPIs over records visible to you, parameters: [{ $ref: "#/components/parameters/PeriodStart" }, { $ref: "#/components/parameters/PeriodEnd" }], description: "Sections are null when your role cannot see them. `forecast.available: false` (with a reason) when the intelligence service is down.", responses: { "200": { description: OK } } }
+  /analytics/sales:
+    get: { tags: [Analytics], summary: "Win/loss, velocity, stage conversion, forecast, lead priority", x-permission: analytics:read, parameters: [{ $ref: "#/components/parameters/PeriodStart" }, { $ref: "#/components/parameters/PeriodEnd" }, { name: pipelineId, in: query, schema: { type: string } }], responses: { "200": { description: OK }, "503": { $ref: "#/components/responses/DependencyUnavailable" } } }
+  /users:
+    get: { tags: [Records], summary: Active colleagues (for owner pickers), responses: { "200": { description: OK } } }
+  /custom-fields:
+    get: { tags: [Records], summary: Custom field definitions, parameters: [{ name: entityType, in: query, schema: { type: string, enum: [LEAD, CONTACT, COMPANY, OPPORTUNITY] } }], responses: { "200": { description: OK } } }
+    post: { tags: [Records], summary: Define a custom field (admin), requestBody: { required: true, content: { application/json: { schema: { type: object, required: [entityType, key, label, fieldType], properties: { entityType: { type: string }, key: { type: string, pattern: "^[a-z][a-z0-9_]{1,59}$" }, label: { type: string }, fieldType: { type: string, enum: [TEXT, NUMBER, DATE, BOOLEAN, SELECT] }, options: { type: array, items: { type: string } }, isRequired: { type: boolean } } } } } }, responses: { "201": { description: Created }, "409": { $ref: "#/components/responses/Duplicate" } } }
+  /custom-fields/{id}:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    delete: { tags: [Records], summary: Delete a definition and its values (admin), responses: { "204": { description: Deleted } } }
+  /custom-fields/values/{entityType}/{entityId}:
+    parameters: [{ name: entityType, in: path, required: true, schema: { type: string, enum: [LEAD, CONTACT, COMPANY, OPPORTUNITY] } }, { name: entityId, in: path, required: true, schema: { type: string, format: uuid } }]
+    get: { tags: [Records], summary: Values for a record, responses: { "200": { description: OK } } }
+    put: { tags: [Records], summary: "Set values (null clears)", requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { values: { type: object, additionalProperties: true } } }, example: { values: { tier: Gold } } } } }, responses: { "200": { description: Saved }, "400": { $ref: "#/components/responses/ValidationError" } } }
+  /shares:
+    get: { tags: [Records], summary: Who a record is shared with, parameters: [{ name: entityType, in: query, required: true, schema: { type: string } }, { name: entityId, in: query, required: true, schema: { type: string } }], responses: { "200": { description: OK } } }
+    post: { tags: [Records], summary: Share a record with a user or team (owner/manager/admin), requestBody: { required: true, content: { application/json: { schema: { type: object, required: [entityType, entityId], properties: { entityType: { type: string }, entityId: { type: string }, userId: { type: string }, teamId: { type: string }, access: { type: string, enum: [READ, EDIT] } } } } } }, responses: { "201": { description: Shared }, "200": { description: Existing share updated } } }
+  /shares/{id}:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    delete: { tags: [Records], summary: Revoke a share, responses: { "204": { description: Revoked } } }
+  /audit-logs:
+    get: { tags: [Records], summary: Audit trail (admin; viewing is audited), parameters: [{ name: entityType, in: query, schema: { type: string } }, { name: entityId, in: query, schema: { type: string } }, { name: actorId, in: query, schema: { type: string } }, { name: action, in: query, schema: { type: string } }], responses: { "200": { description: OK }, "403": { $ref: "#/components/responses/Forbidden" } } }
+
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+    refreshCookie: { type: apiKey, in: cookie, name: cs_refresh }
+  parameters:
+    Id: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    Page: { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+    PageSize: { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 25 } }
+    Search: { name: q, in: query, schema: { type: string, maxLength: 100 }, description: "Case-insensitive search; % and _ are literal" }
+    PeriodStart: { name: periodStart, in: query, schema: { type: string, format: date }, description: Default 90 days ago }
+    PeriodEnd: { name: periodEnd, in: query, schema: { type: string, format: date }, description: Default 90 days ahead }
+    CsrfHeader: { name: x-requested-with, in: header, required: true, schema: { type: string, enum: [ClientSphere] } }
+    IdempotencyKey: { name: Idempotency-Key, in: header, schema: { type: string, minLength: 8, maxLength: 100 }, description: Same key again returns the first result }
+    Signature: { name: x-cs-signature, in: header, required: true, schema: { type: string, example: "t=1764480000,v1=5f2b…" }, description: "HMAC-SHA256(org secret, '<t>.<raw body>') in hex; t within ±300 s" }
+  responses:
+    ValidationError: { description: Invalid input, content: { application/json: { schema: { $ref: "#/components/schemas/Error" }, example: { error: { code: VALIDATION_ERROR, message: Invalid request body, requestId: 4f1c2…, details: [{ field: email, message: must be a valid email }] } } } } }
+    Unauthorized: { description: Missing / invalid / expired token, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    InvalidCredentials: { description: Wrong email or password (same message for both), content: { application/json: { schema: { $ref: "#/components/schemas/Error" }, example: { error: { code: INVALID_CREDENTIALS, message: Email or password is incorrect, requestId: 8a… } } } } }
+    Forbidden: { description: "Missing permission, cannot edit, or restricted field", content: { application/json: { schema: { $ref: "#/components/schemas/Error" }, example: { error: { code: FORBIDDEN, message: "Missing permission: lead:delete", requestId: 1b… } } } } }
+    NotFound: { description: Not found or not visible to you, content: { application/json: { schema: { $ref: "#/components/schemas/Error" }, example: { error: { code: NOT_FOUND, message: Lead not found, requestId: 2c… } } } } }
+    Duplicate: { description: Same unique value exists, content: { application/json: { schema: { $ref: "#/components/schemas/Error" }, example: { error: { code: DUPLICATE, message: A lead with this email already exists, requestId: 3d…, details: { duplicateOf: 70000000-0000-4000-8000-000000000001 } } } } } }
+    VersionConflict: { description: Someone else saved first, content: { application/json: { schema: { $ref: "#/components/schemas/Error" }, example: { error: { code: VERSION_CONFLICT, message: This record was changed by someone else. Reload it and try again., requestId: 4e… } } } } }
+    RateLimited: { description: Too many requests (Retry-After header), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    DependencyUnavailable: { description: Database or intelligence service unavailable, content: { application/json: { schema: { $ref: "#/components/schemas/Error" }, example: { error: { code: DEPENDENCY_UNAVAILABLE, message: Intelligence service is unavailable. Try again shortly., requestId: 5f… } } } } }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, requestId]
+          properties:
+            code: { type: string, enum: [VALIDATION_ERROR, UNAUTHORIZED, INVALID_CREDENTIALS, ACCOUNT_LOCKED, TOKEN_REUSED, FORBIDDEN, FIELD_RESTRICTED, NOT_FOUND, CONFLICT, VERSION_CONFLICT, DUPLICATE, INVALID_TRANSITION, RATE_LIMITED, PAYLOAD_TOO_LARGE, DEPENDENCY_UNAVAILABLE, INTERNAL_ERROR] }
+            message: { type: string }
+            requestId: { type: string }
+            details: { description: "Field errors (array of {field, message}) or extra context" }
+    Page:
+      type: object
+      properties:
+        meta: { type: object, properties: { page: { type: integer }, pageSize: { type: integer }, total: { type: integer }, totalPages: { type: integer } } }
+    Versioned: { type: object, required: [version], properties: { version: { type: integer, minimum: 1, description: Current version (optimistic locking) } } }
+    LoginRequest: { type: object, required: [email, password], properties: { email: { type: string, format: email }, password: { type: string } } }
+    TokenResponse: { type: object, properties: { accessToken: { type: string }, tokenType: { type: string, example: Bearer }, expiresIn: { type: integer, example: 900 } } }
+    LoginResponse: { allOf: [{ $ref: "#/components/schemas/TokenResponse" }, { type: object, properties: { user: { type: object, properties: { id: { type: string }, email: { type: string }, fullName: { type: string }, role: { $ref: "#/components/schemas/Role" }, organizationId: { type: string } } } } }] }
+    Role: { type: string, enum: [SALES_REP, SALES_MANAGER, MARKETING, SUPPORT, ADMIN] }
+    Me: { type: object, properties: { id: { type: string }, email: { type: string }, fullName: { type: string }, role: { $ref: "#/components/schemas/Role" }, organizationId: { type: string }, teamIds: { type: array, items: { type: string } }, managedTeamIds: { type: array, items: { type: string } }, permissions: { type: array, items: { type: string } } } }
+    LeadInput:
+      type: object
+      required: [firstName, lastName]
+      description: Email or phone required. Phone in international format.
+      properties:
+        firstName: { type: string, maxLength: 100 }
+        lastName: { type: string, maxLength: 100 }
+        email: { type: string, format: email, nullable: true }
+        phone: { type: string, nullable: true, example: "+91 98765 43210" }
+        companyName: { type: string, nullable: true }
+        jobTitle: { type: string, nullable: true }
+        source: { type: string, pattern: "^[a-z0-9_]{1,60}$", default: manual }
+        status: { type: string, enum: [NEW, CONTACTED, QUALIFIED, UNQUALIFIED] }
+        score: { type: integer, minimum: 0, maximum: 100 }
+        ownerId: { type: string, format: uuid, nullable: true }
+    LeadInputPartial: { type: object, properties: { firstName: { type: string }, lastName: { type: string }, email: { type: string, nullable: true }, phone: { type: string, nullable: true }, companyName: { type: string, nullable: true }, jobTitle: { type: string, nullable: true }, source: { type: string }, status: { type: string, enum: [NEW, CONTACTED, QUALIFIED, UNQUALIFIED] }, ownerId: { type: string, nullable: true } } }
+    Lead:
+      allOf:
+        - { $ref: "#/components/schemas/LeadInputPartial" }
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+            organizationId: { type: string }
+            teamId: { type: string, nullable: true }
+            status: { type: string, enum: [NEW, CONTACTED, QUALIFIED, UNQUALIFIED, CONVERTED] }
+            score: { type: integer }
+            scoreFactors: { type: array, nullable: true, items: { type: object, properties: { factor: { type: string }, points: { type: integer }, reason: { type: string } } } }
+            version: { type: integer }
+            createdAt: { type: string, format: date-time }
+            customFields: { type: object, additionalProperties: true }
+    ContactInput: { type: object, required: [firstName, lastName], properties: { firstName: { type: string }, lastName: { type: string }, email: { type: string, nullable: true }, phone: { type: string, nullable: true }, jobTitle: { type: string, nullable: true }, companies: { type: array, items: { type: object, properties: { companyId: { type: string }, isPrimary: { type: boolean }, jobTitle: { type: string } } } } } }
+    Contact: { allOf: [{ $ref: "#/components/schemas/ContactInput" }, { type: object, properties: { id: { type: string }, version: { type: integer }, ownerId: { type: string }, phone: { type: string, description: Omitted for roles that may not read phone numbers } } }] }
+    CompanyInput: { type: object, required: [name], properties: { name: { type: string }, domain: { type: string, nullable: true }, industry: { type: string, nullable: true }, employeeCount: { type: integer, nullable: true }, annualRevenue: { type: number, nullable: true }, website: { type: string, nullable: true }, phone: { type: string, nullable: true }, address: { type: string, nullable: true } } }
+    Company: { allOf: [{ $ref: "#/components/schemas/CompanyInput" }, { type: object, properties: { id: { type: string }, version: { type: integer }, ownerId: { type: string } } }] }
+    OpportunityInput: { type: object, required: [name, amount], properties: { name: { type: string }, amount: { type: number, minimum: 0 }, currency: { type: string, default: USD }, probability: { type: integer }, expectedCloseDate: { type: string, format: date, nullable: true }, companyId: { type: string, nullable: true }, pipelineId: { type: string }, stageId: { type: string }, ownerId: { type: string }, contactIds: { type: array, items: { type: string } } } }
+    Opportunity: { allOf: [{ $ref: "#/components/schemas/OpportunityInput" }, { type: object, properties: { id: { type: string }, version: { type: integer }, closedAt: { type: string, nullable: true }, lostReason: { type: string, nullable: true }, stageName: { type: string }, stageType: { type: string, enum: [OPEN, WON, LOST] } } }] }
+    ActivityInput: { type: object, required: [type, subject], description: Attach to at least one record you can see, properties: { type: { type: string, enum: [CALL, MEETING, EMAIL, NOTE, FOLLOW_UP] }, subject: { type: string }, body: { type: string }, occurredAt: { type: string, format: date-time }, durationMinutes: { type: integer }, leadId: { type: string }, contactId: { type: string }, companyId: { type: string }, opportunityId: { type: string } } }
+    TaskInput: { type: object, required: [title], properties: { title: { type: string }, description: { type: string }, dueAt: { type: string, format: date-time }, remindAt: { type: string, format: date-time }, priority: { type: string, enum: [LOW, MEDIUM, HIGH, URGENT] }, assigneeId: { type: string }, leadId: { type: string }, contactId: { type: string }, opportunityId: { type: string } } }
+    ImportRequest: { type: object, required: [fileName, csvText, columnMapping], properties: { fileName: { type: string, pattern: "\\.csv$" }, csvText: { type: string, maxLength: 5242880 }, columnMapping: { type: object, additionalProperties: { type: string, enum: [first_name, last_name, email, phone, company_name, job_title, source, website, employee_count, country] } }, defaultCountry: { type: string, default: IN } } }
+    ImportJob: { type: object, properties: { id: { type: string }, fileName: { type: string }, status: { type: string, enum: [VALIDATED, COMPLETED, FAILED] }, totalRows: { type: integer }, validRows: { type: integer }, invalidRows: { type: integer }, duplicateRows: { type: integer }, importedRows: { type: integer } } }
+    WorkflowInput:
+      type: object
+      required: [name, trigger, actions]
+      properties:
+        name: { type: string }
+        trigger: { type: string, enum: [LEAD_CREATED, LEAD_STATUS_CHANGED, OPPORTUNITY_CREATED, OPPORTUNITY_STAGE_CHANGED, TASK_OVERDUE, ACTIVITY_CREATED] }
+        conditions: { type: array, items: { type: object, properties: { field: { type: string }, op: { type: string, enum: [eq, neq, gt, gte, lt, lte, in, not_in, contains, is_empty, is_not_empty] }, value: {} } } }
+        actions: { type: array, minItems: 1, items: { type: object, properties: { type: { type: string, enum: [assign_owner, change_status, create_task, send_sandbox_email, schedule_follow_up, create_activity] }, delayMinutes: { type: integer } }, additionalProperties: true } }
+        isActive: { type: boolean }
+        maxExecutionsPerRecord: { type: integer, default: 5 }
+    WebhookEvent: { type: object, required: [id, type], properties: { id: { type: string }, type: { type: string, example: call.completed }, data: { type: object, additionalProperties: true } } }

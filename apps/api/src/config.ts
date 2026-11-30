@@ -40,5 +40,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (parsed.data.JWT_ACCESS_SECRET.includes("replace-with")) {
     throw new Error("Invalid configuration:\n  - JWT_ACCESS_SECRET still has the placeholder value from .env.example");
   }
+  if (parsed.data.NODE_ENV === "production") {
+    // Production mode refuses unsafe settings instead of silently running with them.
+    const problems: string[] = [];
+    const secrets = { JWT_ACCESS_SECRET: parsed.data.JWT_ACCESS_SECRET, INTELLIGENCE_INTERNAL_TOKEN: parsed.data.INTELLIGENCE_INTERNAL_TOKEN };
+    for (const [key, value] of Object.entries(secrets)) {
+      if (!value || value.length < 32 || /change_me|change-me|replace-with/i.test(value)) problems.push(`${key} must be a real random value (32+ chars) in production`);
+    }
+    if (!parsed.data.COOKIE_SECURE) problems.push("COOKIE_SECURE must be true in production (HTTPS only)");
+    if (problems.length) throw new Error(`Invalid configuration:\n${problems.map((p) => `  - ${p}`).join("\n")}`);
+  }
   return parsed.data;
 }

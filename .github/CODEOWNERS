@@ -1,0 +1,26 @@
+# Who must review what (Assessment 10). Replace the placeholder handles with real GitHub
+# usernames or teams when the repository has collaborators. With branch protection
+# "Require review from Code Owners", GitHub requests these reviewers automatically.
+#
+# NOTE: this is a learner project with one author. No real reviews have taken place;
+# this file documents how review ownership WOULD work on a team.
+
+*                                   @clientsphere-maintainers
+
+# Database schema changes need a database-aware reviewer.
+/database/                          @clientsphere-db-reviewers
+/apps/api/src/db/                   @clientsphere-db-reviewers
+
+# Security-sensitive code: auth, access control, webhooks, secrets handling.
+/apps/api/src/auth/                 @clientsphere-security
+/apps/api/src/access/               @clientsphere-security
+/apps/api/src/integrations/signature.ts @clientsphere-security
+/apps/api/src/config.ts             @clientsphere-security
+
+/apps/web/                          @clientsphere-frontend
+/apps/intelligence/                 @clientsphere-data
+
+# Pipelines and infrastructure.
+/.github/                           @clientsphere-maintainers
+/docker-compose*.yml                @clientsphere-maintainers
+/docker/                            @clientsphere-maintainers

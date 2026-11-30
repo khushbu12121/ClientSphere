@@ -30,7 +30,9 @@
     "web:test": "npm test -w @clientsphere/web",
     "web:lint": "npm run lint -w @clientsphere/web",
     "web:typecheck": "npm run typecheck -w @clientsphere/web",
-    "e2e": "npm run e2e -w @clientsphere/web"
+    "e2e": "npm run e2e -w @clientsphere/web",
+    "docs:postman": "node scripts/generate-postman.mjs",
+    "docs:validate": "node -e \"require('@apidevtools/swagger-parser').validate('docs/api/openapi.yaml').then(()=>console.log('OpenAPI valid'))\""
   },
   "overrides": {
     "react": "19.3.1",

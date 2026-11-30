@@ -77,6 +77,7 @@ services:
       intelligence: { condition: service_started }
     environment:
       API_PORT: "4000"
+      NODE_ENV: development
       DATABASE_URL: postgresql://${POSTGRES_USER:-clientsphere}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-clientsphere}
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET in .env}
       JWT_ACCESS_TTL_SECONDS: ${JWT_ACCESS_TTL_SECONDS:-900}
@@ -135,8 +136,8 @@ volumes:
   pgdata:
   redisdata:
 
-# "data" holds the database tier; "app" holds services. Only the API/worker
-# (next session) join both, so the browser-facing web container can never reach Postgres.
+# "data" holds the database tier; "app" holds services. Only the API joins both
+# (the worker sits on "data"), so the browser-facing web container can never reach Postgres.
 networks:
   data:
   app:

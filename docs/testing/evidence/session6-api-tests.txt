@@ -1,0 +1,44 @@
+
+ RUN  v3.2.7 /home/claude/clientsphere/apps/api
+
+ ✓ tests/integrations.test.ts (26 tests) 21244ms
+   ✓ email sandbox > retries transient provider errors, then succeeds; each attempt is logged  850ms
+   ✓ email sandbox > times out a hanging provider  15825ms
+ ✓ tests/crm.test.ts (38 tests) 8151ms
+ ✓ tests/auth.test.ts (37 tests) 6601ms
+   ✓ login > locks the account after repeated failures, even for the right password  367ms
+   ✓ change password > changes the password and logs out other sessions  434ms
+   ✓ rate limits (found by e2e: refresh must not share the login limit) > login attempts are limited per email, so other accounts still work  365ms
+ ✓ tests/automation.test.ts (34 tests) 6936ms
+   ✓ retries, failures and manual retry > after max attempts the execution is DEAD; manual retry via the API brings it back  403ms
+   ✓ loop prevention and execution limits > two workflows that keep re-triggering each other stop at the depth limit  313ms
+   ✓ workflows API validation and permissions > execution detail shows trigger, depth and result  316ms
+ ✓ tests/imports.test.ts (16 tests) 5017ms
+   ✓ imports against the real Python service > upload analyzes the file and stores a preview that matches the documented sample  301ms
+   ✓ imports against the real Python service > a lead created between preview and commit is skipped, not duplicated  315ms
+   ✓ imports against the real Python service > history lists own imports only (admin sees all)  360ms
+   ✓ imports when the intelligence service misbehaves > times out a hanging service, retries, then returns 503 without creating a job  1108ms
+   ✓ imports when the intelligence service misbehaves > other users cannot see or commit someone else's import  321ms
+ ✓ tests/activities-tasks.test.ts (16 tests) 3511ms
+   ✓ tasks > visibility: rep sees own tasks; manager sees the team's; rep3 sees none of East's  305ms
+ ✓ tests/record-extras.test.ts (11 tests) 3070ms
+   ✓ custom fields > seeded values appear on record detail responses  322ms
+   ✓ custom fields > admin defines typed fields; values are validated against the type  303ms
+   ✓ custom fields > required fields cannot be cleared; definitions are validated; keys are unique  311ms
+   ✓ custom fields > only admins define fields; only editors set values; invisible records are 404  339ms
+   ✓ record sharing > an owner shares a lead with a colleague, who can then see it; revoking removes access  309ms
+   ✓ audit log viewer > admins can filter the trail; viewing it is itself audited; others are refused  386ms
+ ✓ tests/analytics.test.ts (7 tests) 2444ms
+   ✓ dashboard when the intelligence service is down > the analytics page itself returns 503  1517ms
+ ✓ tests/worker.test.ts (3 tests) 1681ms
+   ✓ automation worker (BullMQ + Redis) > a failing action is retried by the worker with backoff until it succeeds  526ms
+   ✓ automation worker (BullMQ + Redis) > manual retry through the API is picked up by the worker's sweep  787ms
+ ✓ tests/access-control.test.ts (31 tests) 1200ms
+ ✓ tests/timezone.test.ts (6 tests) 364ms
+ ✓ tests/config.test.ts (4 tests) 6ms
+
+ Test Files  12 passed (12)
+      Tests  229 passed (229)
+   Start at  11:37:35
+   Duration  71.21s (transform 690ms, setup 0ms, collect 8.11s, tests 60.23s, environment 2ms, prepare 731ms)
+
