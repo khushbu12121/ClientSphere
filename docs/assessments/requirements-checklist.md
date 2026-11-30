@@ -21,8 +21,8 @@ Status legend:
 | Transactions for all-or-nothing operations | Lead conversion, stage move, every write + its audit row | ✅ (rollback tested); import commit ⬜ |
 | Consistent response/error format, pagination, request IDs, `/api/v1` versioning | `docs/api/endpoints.md` | ✅ API + Python |
 | Secrets out of source control, `.env.example` only | `.env.example`, `.gitignore` | ✅ |
-| Retry-safe, idempotent jobs; failed-job recovery | Worker + `automation_executions` table | DB ✅, worker ⬜ |
-| Health/readiness endpoints, structured logs, metrics, graceful shutdown | Every service | ✅ API + Python (tested; API shutdown verified with SIGTERM); worker ⬜ |
+| Retry-safe, idempotent jobs; failed-job recovery | Worker + `workflow_executions` | ✅ (engine + real-Redis tests) |
+| Health/readiness endpoints, structured logs, metrics, graceful shutdown | Every service | ✅ API, worker, Python (API + worker SIGTERM shutdown verified) |
 | Accessibility (semantic controls, keyboard, visible validation, states) | Web app | ⬜ |
 | Performance (pagination, indexes, no N+1) | DB indexes, Python benchmark, API pagination | ✅ |
 | Data integrity (constraints, explicit state transitions, audit history, backup/restore) | `database/`, API | ✅ constraints, optimistic locking, stage rules, audit; backup ⬜ |
@@ -32,20 +32,20 @@ Status legend:
 | # | Assessment | Key features | Main location | Status |
 |---|---|---|---|---|
 | 01 | CRM frontend | Lead/contact/company profiles, relationship views, pipeline Kanban (drag & drop), opportunity detail, activity timeline, import wizard, dashboards | `apps/web` | ⬜ |
-| 02 | CRM backend APIs | CRUD + workflow APIs for leads, contacts, companies, opportunities, activities, tasks, pipelines, imports, automation rules | `apps/api` | ✅ leads, contacts, companies, opportunities, pipelines (104 tests); activities, tasks, imports, automation ⬜ |
+| 02 | CRM backend APIs | CRUD + workflow APIs for leads, contacts, companies, opportunities, activities, tasks, pipelines, imports, automation rules | `apps/api` | ✅ all listed modules (173 API tests) |
 | 03 | Relational model | M:N contacts↔companies, opportunity teams, ownership, activities, custom fields, dedup keys, audit history | `database/` | ✅ Verified on PostgreSQL 16 |
 | 04 | Access control | Org/team roles, ownership, sharing rules, field restrictions, audited sensitive access | `apps/api/src/access`, `database/` | ✅ 31 access tests (mutation-checked) |
-| 05 | Python lead processing | CSV parse, normalize (email/phone), validation report, duplicate candidates, configurable explainable scoring, benchmark | `apps/intelligence` | ✅ (API wiring of imports ⬜) |
+| 05 | Python lead processing | CSV parse, normalize (email/phone), validation report, duplicate candidates, configurable explainable scoring, benchmark | `apps/intelligence` | ✅ incl. API import flow against the real service |
 | 06 | FastAPI sales intelligence | Conversion, velocity, forecast, lead priority, stage conversion, win/loss; documented formulas | `apps/intelligence` | ✅ (API wiring ⬜) |
-| 07 | Workflow automation | Triggers, conditions, actions, delays, retries, history, loop prevention, max executions, manual retry, idempotency | `apps/worker`, `apps/api` | DB ✅, engine ⬜ |
+| 07 | Workflow automation | Triggers, conditions, actions, delays, retries, history, loop prevention, max executions, manual retry, idempotency | `apps/api/src/automation`, `src/worker.ts` | ✅ 34 engine + 3 worker tests |
 | 08 | External integrations (sandbox) | Email + calendar sandbox, telephony mock, HMAC-signed webhooks, lead-capture endpoint, consent, logs | `apps/api/src/modules/integrations` | DB ✅, code ⬜ |
-| 09 | Docker stack | Dockerfiles for web/api/intelligence/worker + Postgres + Redis, health checks, volumes, depends_on | `docker-compose.yml`, `docker/` | 🟡 postgres/redis/db-init/intelligence/api written, config validated, API Dockerfile steps simulated; web/worker ⬜ |
+| 09 | Docker stack | Dockerfiles for web/api/intelligence/worker + Postgres + Redis, health checks, volumes, depends_on | `docker-compose.yml`, `docker/` | 🟡 postgres/redis/db-init/intelligence/api/worker written, config validated, API Dockerfile steps simulated (no Docker daemon to build images); web ⬜ |
 | 10 | Git collaboration | Branch model, PR template, review checklist, CODEOWNERS, branch-protection + migration-review docs | `.github/`, `docs/` | ⬜ |
 | 11 | CI/CD | Lint, typecheck, Node + Python tests, build, security scan, Docker build; staging/rollback **simulation** | `.github/workflows` | ⬜ |
-| 12 | Test strategy | Duplicates, relationship integrity, team access, pipeline transitions, automation retries, concurrent edits, import failures | all `tests/` | ✅ duplicates, integrity, team access, transitions, concurrent edits, DB outage; automation retries + import failures via API ⬜ |
+| 12 | Test strategy | Duplicates, relationship integrity, team access, pipeline transitions, automation retries, concurrent edits, import failures | all `tests/` | ✅ all listed areas incl. automation retries, import failures, webhook-style duplicate events (outbox/executions); webhook endpoint tests come with integrations |
 | 13 | API documentation | OpenAPI + Swagger UI + Postman collection | `docs/api` | ⬜ |
 | 14 | Production readiness — **local simulation only, no deployment** | Multi-tenancy, HTTPS + reverse-proxy examples, private DB network, backup/restore, logs, metrics, checklist, DR | `docs/operations`, `docker/` | ⬜ |
-| 15 | Incident simulation | Duplicate imports, wrong lead assignment, failed automation, inaccurate forecast, slow reporting — reproduce, RCA, fix, regression test | `docs/incidents` | Incident 05 ✅ (real, fixed, regression-tested); 01–04 ⬜ |
+| 15 | Incident simulation | Duplicate imports, wrong lead assignment, failed automation, inaccurate forecast, slow reporting — reproduce, RCA, fix, regression test | `docs/incidents` | ✅ 05 real; 01–04 simulated with regression tests (02 and 04 mutation-verified) |
 
 ## Per-assessment acceptance criteria (same for all 15, Handbook §6)
 

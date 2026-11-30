@@ -98,5 +98,44 @@ collection (Assessment 13) are generated in a later session from this contract.
 | GET | `/pipelines` | pipelines with ordered stages |
 | GET | `/pipelines/:id/board` | Kanban columns: `count`, `totalAmount`, up to `perStage` cards (default 50) |
 
+### Activities — `activity:read|write`
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/activities` | **timeline**: filter by `leadId`, `contactId`, `companyId`, `opportunityId`, `type`, `ownerId`, `from`, `to`; newest first |
+| POST | `/activities` | `{type: CALL\|MEETING\|EMAIL\|NOTE\|FOLLOW_UP, subject, body?, occurredAt?, durationMinutes?, leadId?/contactId?/companyId?/opportunityId?}` — at least one link, all links must be visible |
+| GET / PATCH / DELETE | `/activities/:id` | edit: author or manager; delete: author or admin |
+
+### Tasks — `task:read|write`
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/tasks` | filters `status` (comma list), `priority`, `assigneeId` (`me`/uuid), `overdue=true`, `dueBefore`, `leadId`, `opportunityId`; each row has `isOverdue` |
+| POST | `/tasks` | reps assign to themselves, managers to their team, admins to anyone; `remindAt` ≤ `dueAt` |
+| GET | `/tasks/reminders/due` | my tasks whose reminder time has passed |
+| GET / PATCH / DELETE | `/tasks/:id` | `status: DONE` sets `completedAt`; reopening clears it |
+
+### Imports — `lead:import`
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/imports` | `{fileName (.csv), csvText (≤ 5 MB), columnMapping: {"CSV header": "first_name"…}, defaultCountry}` → analyzed preview (201). **Same content again → 200 `reused: true`** with the existing job |
+| GET | `/imports` | history (own; admins see all) |
+| GET | `/imports/:id` | summary counts and status |
+| GET | `/imports/:id/rows?status=VALID\|INVALID\|DUPLICATE\|IMPORTED\|SKIPPED` | preview / results with errors and duplicate candidates |
+| POST | `/imports/:id/commit` | one transaction; idempotent (`alreadyCommitted: true` on repeat); returns `imported`, `skippedAsDuplicate` |
+| GET | `/imports/:id/errors.csv` | invalid / duplicate / skipped rows with reasons (formula-safe CSV) |
+
+Mappable fields: `first_name, last_name, email, phone, company_name, job_title, source, website, employee_count, country`.
+If the Python service is down or slow (15 s timeout, 2 retries) → `503 DEPENDENCY_UNAVAILABLE`, nothing stored.
+
+### Automation — `workflow:read|write`
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/workflows` | with `executionCounts` per status |
+| POST | `/workflows` | `{name, trigger, conditions[], actions[], isActive, maxExecutionsPerRecord}` — see `docs/architecture/automation.md` |
+| GET / PATCH | `/workflows/:id` | |
+| DELETE | `/workflows/:id` | deactivates if it has history, otherwise deletes |
+| GET | `/automation/executions` | filters `status`, `workflowId`, `entityId` (failure log: `?status=DEAD`) |
+| GET | `/automation/executions/:id` | with trigger, causation depth, results / last error |
+| POST | `/automation/executions/:id/retry` | FAILED or DEAD → PENDING (202) |
+
 ### Probes (no auth)
 `GET /health` (liveness) · `GET /ready` (checks the database; 503 when it is down) · `GET /metrics` (Prometheus text)

@@ -11,9 +11,12 @@
     "lint": "eslint .",
     "test": "vitest run",
     "db:types": "kysely-codegen --dialect postgres --camel-case --out-file src/db/types.ts --exclude-pattern _cs_migrations",
-    "db:migrate": "tsx src/db/migrate.ts"
+    "db:migrate": "tsx src/db/migrate.ts",
+    "worker": "tsx src/worker.ts",
+    "worker:start": "node dist/worker.js"
   },
   "dependencies": {
+    "bullmq": "^5.81.6",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "express": "^5.3.0",

@@ -9,6 +9,7 @@ import { leadsRouter } from "./leads.js";
 import { opportunitiesRouter } from "./opportunities.js";
 import { pipelinesRouter } from "./pipelines.js";
 import { tasksRouter } from "./tasks.js";
+import { executionsRouter, workflowsRouter } from "./workflows.js";
 
 /** All authenticated CRM routes. `req.user` is always set inside. */
 export function crmRouter(db: Database, deps: { intelligence: IntelligenceClient }): Router {
@@ -21,5 +22,7 @@ export function crmRouter(db: Database, deps: { intelligence: IntelligenceClient
   r.use("/activities", activitiesRouter(db));
   r.use("/tasks", tasksRouter(db));
   r.use("/imports", importsRouter(db, deps.intelligence));
+  r.use("/workflows", workflowsRouter(db));
+  r.use("/automation/executions", executionsRouter(db));
   return r;
 }

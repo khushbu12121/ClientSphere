@@ -1,6 +1,6 @@
 # ClientSphere local stack.  Start:  docker compose up -d --build
-# Services: postgres, db-init (migrations + seed), redis, intelligence, api.
-# worker and web are added in later build sessions.
+# Services: postgres, db-init (migrations + seed), redis, intelligence, api, worker.
+# web is added in a later build session.
 
 name: clientsphere
 
@@ -89,6 +89,30 @@ services:
       - "127.0.0.1:${API_PORT:-4100}:4000"
     networks: [data, app]   # the only service on both networks
     stop_grace_period: 15s
+    restart: unless-stopped
+
+  worker:
+    # Same image and codebase as the API (business rules live in one place); different entry point.
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    command: ["node", "apps/api/dist/worker.js"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      db-init: { condition: service_completed_successfully }
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-clientsphere}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-clientsphere}
+      REDIS_URL: redis://redis:6379
+      WORKER_HEALTH_PORT: "4200"
+      LOG_LEVEL: info
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:4200').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+    networks: [data]
+    stop_grace_period: 30s   # lets in-flight automation jobs finish
     restart: unless-stopped
 
 volumes:

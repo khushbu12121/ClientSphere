@@ -1,1 +1,1 @@
-lint+typecheck OK
+lint + typecheck + build OK
