@@ -2,6 +2,11 @@ import { CamelCasePlugin, Kysely, PostgresDialect, type Transaction } from "kyse
 import pg from "pg";
 import type { DB } from "./types.js";
 
+// SQL DATE (e.g. expected_close_date) stays a "YYYY-MM-DD" string. The driver's default turns it
+// into a JS Date at LOCAL midnight, which in India (UTC+5:30) serializes as the previous day.
+const DATE_OID = 1082;
+pg.types.setTypeParser(DATE_OID, (value: string) => value);
+
 export type Database = Kysely<DB>;
 export type Tx = Transaction<DB>;
 export type DbOrTx = Database | Tx;

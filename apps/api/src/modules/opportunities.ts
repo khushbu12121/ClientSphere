@@ -52,7 +52,7 @@ export async function createOpportunityRecord(
   u: AuthUser,
   req: Request,
   input: {
-    name: string; amount: number; expectedCloseDate: Date | null; companyId: string | null;
+    name: string; amount: number; expectedCloseDate: string | null; companyId: string | null;
     ownerId: string; teamId: string | null; sourceLeadId?: string | null; contactIds?: string[];
     pipelineId?: string; stageId?: string; probability?: number; currency?: string;
   },
@@ -92,7 +92,7 @@ const createSchema = z.object({
   amount: fields.money,
   currency: z.string().regex(/^[A-Z]{3}$/).default("USD"),
   probability: fields.probability.optional(),
-  expectedCloseDate: z.coerce.date().optional(),
+  expectedCloseDate: fields.date.optional(),
   companyId: fields.uuid.nullish(),
   pipelineId: fields.uuid.optional(),
   stageId: fields.uuid.optional(),
@@ -103,7 +103,7 @@ const updateSchema = z.object({
   name: fields.name(200).optional(),
   amount: fields.money.optional(),
   probability: fields.probability.optional(),
-  expectedCloseDate: z.coerce.date().nullable().optional(),
+  expectedCloseDate: fields.date.nullable().optional(),
   companyId: fields.uuid.nullable().optional(),
   ownerId: fields.uuid.optional(),
   version: fields.version,
@@ -120,8 +120,8 @@ const listQuery = paginationQuery.extend({
   ownerId: z.union([z.literal("me"), z.string().uuid()]).optional(),
   companyId: z.string().uuid().optional(),
   status: z.enum(["open", "won", "lost"]).optional(),
-  closingFrom: z.coerce.date().optional(),
-  closingTo: z.coerce.date().optional(),
+  closingFrom: fields.date.optional(),
+  closingTo: fields.date.optional(),
   minAmount: z.coerce.number().min(0).optional(),
 });
 const SORTABLE = ["createdAt", "updatedAt", "amount", "expectedCloseDate", "name", "probability"] as const;

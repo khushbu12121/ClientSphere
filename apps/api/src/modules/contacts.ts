@@ -38,8 +38,8 @@ const linkSchema = z.object({
   companyId: fields.uuid,
   isPrimary: z.boolean().default(false),
   jobTitle: fields.optionalText(120),
-  startedAt: z.coerce.date().nullish(),
-  endedAt: z.coerce.date().nullish(),
+  startedAt: fields.date.nullish(),
+  endedAt: fields.date.nullish(),
 }).refine((b) => !b.startedAt || !b.endedAt || b.endedAt >= b.startedAt, { message: "endedAt must be after startedAt", path: ["endedAt"] });
 
 const listQuery = paginationQuery.extend({

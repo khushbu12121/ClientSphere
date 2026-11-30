@@ -278,7 +278,7 @@ export function leadsRouter(db: Database): Router {
       .object({
         name: fields.name(200),
         amount: fields.money.default(0),
-        expectedCloseDate: z.coerce.date().optional(),
+        expectedCloseDate: fields.date.optional(),
       })
       .optional(),
   });

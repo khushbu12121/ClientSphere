@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "db:types": "kysely-codegen --dialect postgres --camel-case --out-file src/db/types.ts --exclude-pattern _cs_migrations",
+    "db:types": "kysely-codegen --dialect postgres --camel-case --date-parser string --out-file src/db/types.ts --exclude-pattern _cs_migrations",
     "db:migrate": "tsx src/db/migrate.ts",
     "worker": "tsx src/worker.ts",
     "worker:start": "node dist/worker.js"

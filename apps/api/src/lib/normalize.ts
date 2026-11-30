@@ -46,6 +46,8 @@ export const fields = {
     .nullish()
     .refine((v) => v == null || normalizePhone(v) !== null, "must be in international format, e.g. +91 98765 43210"),
   uuid: z.string().uuid(),
+  /** Calendar date without time: "2026-12-15". Kept as a string so no timezone can shift it. */
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "must be a date like 2026-12-15").refine((v) => !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().startsWith(v), "is not a real calendar date"),
   version: z.number().int().min(1, "version is required for updates (optimistic locking)"),
   money: z.number().min(0).max(999_999_999_999.99).multipleOf(0.01, "max 2 decimal places"),
   probability: z.number().int().min(0).max(100),

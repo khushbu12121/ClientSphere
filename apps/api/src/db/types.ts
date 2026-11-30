@@ -124,11 +124,11 @@ export interface ContactCompanies {
   companyId: string;
   contactId: string;
   createdAt: Generated<Timestamp>;
-  endedAt: Timestamp | null;
+  endedAt: string | null;
   isPrimary: Generated<boolean>;
   jobTitle: string | null;
   organizationId: string;
-  startedAt: Timestamp | null;
+  startedAt: string | null;
 }
 
 export interface Contacts {
@@ -167,7 +167,7 @@ export interface CustomFieldValues {
   id: Generated<string>;
   updatedAt: Generated<Timestamp>;
   valueBoolean: boolean | null;
-  valueDate: Timestamp | null;
+  valueDate: string | null;
   valueNumber: Numeric | null;
   valueText: string | null;
 }
@@ -286,7 +286,7 @@ export interface Opportunities {
   createdAt: Generated<Timestamp>;
   currency: Generated<string>;
   deletedAt: Timestamp | null;
-  expectedCloseDate: Timestamp | null;
+  expectedCloseDate: string | null;
   id: Generated<string>;
   lostReason: string | null;
   name: string;
