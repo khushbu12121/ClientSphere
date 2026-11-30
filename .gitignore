@@ -12,3 +12,7 @@ __pycache__/
 backups/*.dump
 playwright-report/
 test-results/
+.next/
+playwright-report/
+test-results/
+*.tsbuildinfo

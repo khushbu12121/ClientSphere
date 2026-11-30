@@ -6,6 +6,7 @@ import type { Config } from "../config.js";
 import { integrationsRouter } from "./integrations.js";
 import { analyticsRouter } from "./analytics.js";
 import { auditLogRouter, customFieldsRouter, sharesRouter } from "./record-extras.js";
+import { usersRouter } from "./users.js";
 import { importsRouter } from "./imports.js";
 import { activitiesRouter } from "./activities.js";
 import { companiesRouter } from "./companies.js";
@@ -29,6 +30,7 @@ export function crmRouter(db: Database, deps: { intelligence: IntelligenceClient
   r.use("/imports", importsRouter(db, deps.intelligence));
   r.use("/workflows", workflowsRouter(db));
   r.use("/integrations", integrationsRouter(db, deps.config, deps.adapters));
+  r.use("/users", usersRouter(db));
   r.use("/custom-fields", customFieldsRouter(db));
   r.use("/shares", sharesRouter(db));
   r.use("/audit-logs", auditLogRouter(db));

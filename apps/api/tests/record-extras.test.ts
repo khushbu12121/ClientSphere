@@ -114,3 +114,17 @@ describe("audit log viewer", () => {
     expect((await (await ctx.as("globexAdmin")).get(`/api/v1/audit-logs?entityId=${LEAD.arjunRep1}`)).body.data).toEqual([]);
   });
 });
+
+describe("users directory", () => {
+  it("lists active colleagues in my org only, without sensitive fields", async () => {
+    await ctx.db.updateTable("users").set({ isActive: false }).where("id", "=", U.rep3.id).execute();
+    const res = await (await ctx.as("rep1")).get("/api/v1/users");
+    expect(res.status).toBe(200);
+    const emails = res.body.data.map((u: { email: string }) => u.email);
+    expect(emails).toContain("manager@clientsphere.local");
+    expect(emails).not.toContain("rep3@clientsphere.local");
+    expect(emails.some((e: string) => e.endsWith("globex.local"))).toBe(false);
+    expect(JSON.stringify(res.body)).not.toMatch(/passwordHash|failedLoginCount/);
+    expect(res.body.data.find((u: { email: string }) => u.email === "rep1@clientsphere.local").teamIds).toEqual(["30000000-0000-4000-8000-000000000001"]);
+  });
+});
