@@ -24,7 +24,7 @@ const PROVIDERS = ["telephony-mock"] as const;
 const envelope = z.object({
   id: z.string().min(1).max(120),
   type: z.string().min(1).max(80),
-  data: z.record(z.unknown()).default({}),
+  data: z.record(z.string(), z.unknown()).default({}),
 });
 const callCompleted = z.object({
   callId: z.string().min(1).max(120),

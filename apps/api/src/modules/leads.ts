@@ -16,6 +16,9 @@ import { emitEvent } from "../automation/events.js";
 const STATUSES = ["NEW", "CONTACTED", "QUALIFIED", "UNQUALIFIED", "CONVERTED"] as const;
 const EDITABLE_STATUSES = ["NEW", "CONTACTED", "QUALIFIED", "UNQUALIFIED"] as const;
 
+const sourceSchema = z.string().trim().toLowerCase().regex(/^[a-z0-9_]{1,60}$/, "lowercase letters, digits and _ only");
+const statusSchema = z.enum(EDITABLE_STATUSES);
+
 const leadBody = z.object({
   firstName: fields.name(),
   lastName: fields.name(),
@@ -23,12 +26,12 @@ const leadBody = z.object({
   phone: fields.phone,
   companyName: fields.optionalText(200),
   jobTitle: fields.optionalText(120),
-  source: z.string().trim().toLowerCase().regex(/^[a-z0-9_]{1,60}$/, "lowercase letters, digits and _ only").default("manual"),
-  status: z.enum(EDITABLE_STATUSES).default("NEW"),
+  source: sourceSchema,
+  status: statusSchema,
   score: z.number().int().min(0).max(100).optional(),
   ownerId: fields.uuid.nullish(),
 });
-const createSchema = leadBody.refine((b) => b.email || b.phone, { message: "either email or phone is required", path: ["email"] });
+const createSchema = leadBody.extend({ source: sourceSchema.default("manual"), status: statusSchema.default("NEW") }).refine((b) => b.email || b.phone, { message: "either email or phone is required", path: ["email"] });
 const updateSchema = leadBody.partial().extend({ version: fields.version }).strict();
 
 const listQuery = paginationQuery.extend({

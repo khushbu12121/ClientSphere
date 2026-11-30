@@ -1,9 +1,9 @@
 import type { NextFunction, Request, RequestHandler, Response } from "express";
-import { z, type ZodTypeAny } from "zod";
+import { z } from "zod";
 import { badRequest } from "./errors.js";
 
 /** Parse untrusted input with a Zod schema; on failure throw a 400 with field-level details. */
-export function parse<S extends ZodTypeAny>(schema: S, input: unknown, where = "body"): z.infer<S> {
+export function parse<S extends z.ZodType>(schema: S, input: unknown, where = "body"): z.output<S> {
   const result = schema.safeParse(input);
   if (!result.success) {
     throw badRequest(
