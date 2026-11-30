@@ -34,14 +34,27 @@ export function authRouter(db: Database, auth: AuthService, config: Config): Rou
     return { accessToken: t.accessToken, tokenType: "Bearer", expiresIn: t.accessTokenExpiresIn };
   };
 
+  const limited = (message: string) => () => {
+    throw new AppError(429, "RATE_LIMITED", message, { retryAfterSeconds: 900 });
+  };
+  // Password guessing: strict, per IP + email, so attacks on one account don't lock out
+  // colleagues behind the same office network.
   const authLimiter = rateLimit({
     windowMs: 15 * 60_000,
     limit: config.AUTH_RATE_LIMIT_PER_15_MIN,
     standardHeaders: "draft-7",
     legacyHeaders: false,
-    handler: () => {
-      throw new AppError(429, "RATE_LIMITED", "Too many authentication attempts. Wait a few minutes.", { retryAfterSeconds: 900 });
-    },
+    keyGenerator: (req) => `${req.ip}|${typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : ""}`,
+    handler: limited("Too many authentication attempts. Wait a few minutes."),
+  });
+  // Session refresh happens on every page load: generous limit (found by the e2e tests —
+  // sharing the login limit logged users out after ~20 reloads).
+  const refreshLimiter = rateLimit({
+    windowMs: 15 * 60_000,
+    limit: config.REFRESH_RATE_LIMIT_PER_15_MIN,
+    standardHeaders: "draft-7",
+    legacyHeaders: false,
+    handler: limited("Too many session refreshes. Wait a few minutes."),
   });
 
   r.post("/login", authLimiter, async (req, res) => {
@@ -65,7 +78,7 @@ export function authRouter(db: Database, auth: AuthService, config: Config): Rou
     }
   });
 
-  r.post("/refresh", authLimiter, requireCsrfHeader, async (req, res) => {
+  r.post("/refresh", refreshLimiter, requireCsrfHeader, async (req, res) => {
     const presented: unknown = req.cookies?.[REFRESH_COOKIE];
     if (typeof presented !== "string" || !presented) throw new AppError(401, "UNAUTHORIZED", "No refresh token");
     try {

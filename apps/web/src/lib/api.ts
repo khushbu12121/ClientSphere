@@ -42,7 +42,8 @@ export async function refreshSession(): Promise<boolean> {
         return true;
       })
       .catch(() => false)
-      .finally(() => { setTimeout(() => { refreshing = null; }, 0); });
+      // Callers that already hold this promise share its result; later 401s start a fresh refresh.
+      .finally(() => { refreshing = null; });
   }
   return refreshing;
 }

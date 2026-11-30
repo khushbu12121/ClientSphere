@@ -5,18 +5,18 @@ pipelines, activities and tasks, with imports, deduplication, workflow automatio
 forecasting and sandbox integrations. It is built for the *ClientSphere Project Assessment
 Handbook* (15 assessments). **It is never deployed** — everything runs on `localhost`.
 
-> **Build status: session 4 of several.** See [`docs/testing/session-4-report.md`](docs/testing/session-4-report.md)
-> for exactly what exists, what is verified, and what is not built yet.
-> Short version: the whole backend is built and tested — database, Python intelligence service,
-> Express API (auth, permissions, CRM records, activities, tasks, imports, workflows, integrations,
-> dashboard/analytics, custom fields, sharing, audit) and the automation worker: **352 automated tests**.
-> The Next.js web app is **not built yet**.
+> **Build status: session 5 of several.** See [`docs/testing/session-5-report.md`](docs/testing/session-5-report.md).
+> The full application now runs: web app, API, automation worker, Python service, PostgreSQL, Redis —
+> **382 automated tests** (225 API, 17 web unit, 10 browser end-to-end, 91 Python, 39 database).
+> Remaining: OpenAPI/Swagger/Postman, GitHub Actions, Git collaboration docs, production-readiness simulation.
+
+![Dashboard](docs/screenshots/01-dashboard.png)
 
 ## Architecture
 
 | Service | Tech | Local URL | Status |
 |---|---|---|---|
-| web | Next.js, React, TS, Tailwind, TanStack Query | http://localhost:3100 | ⬜ next session |
+| web | Next.js, React, TS, Tailwind, TanStack Query, RHF + Zod | **http://localhost:3100** | ✅ 17 unit + 10 e2e tests |
 | api | Express, TS, Kysely, Zod, JWT | http://localhost:4100 | ✅ 222 tests |
 | worker | Node, BullMQ (same codebase as api) | health on :4200 inside Docker | ✅ engine + real-Redis tests |
 | intelligence | Python, FastAPI, Pydantic | http://localhost:8100/docs | ✅ 91 tests incl. HTTP layer |
@@ -51,7 +51,8 @@ docker compose up -d --build
 # 4. Watch the database get migrated and seeded — should end with "database ready"
 docker compose logs db-init
 
-# 5. Check health
+# 5. Open the app: http://localhost:3100  (log in with a demo account below)
+# 6. Check health
 docker compose ps
 curl http://localhost:4100/ready
 curl http://localhost:8100/health
@@ -99,6 +100,14 @@ npm run api:test
 npm run api:lint
 npm run api:typecheck
 
+# Web unit tests
+npm run web:test
+
+# Browser end-to-end tests (Playwright) against the running Docker stack.
+# One-time: npx playwright install chromium
+$env:DATABASE_URL = "postgresql://clientsphere:<POSTGRES_PASSWORD>@localhost:55432/clientsphere"   # re-seeded before the run!
+npm run e2e
+
 # Python tests (needs Python 3.12+)
 cd apps/intelligence
 python -m venv .venv
@@ -108,6 +117,17 @@ python -m pytest -v
 ```
 
 Or simply: `npm run db:test`
+
+## A 5-minute demo
+
+1. Log in as **manager@clientsphere.local** → dashboard (KPIs, pipeline chart, forecast from the Python service).
+2. **Pipeline** → move “Northwind POS rollout” to Negotiation (drag, or the card's “Move to” menu).
+3. **Leads** → open Ken Watanabe → see score, custom field, activity timeline; Assign / Convert.
+4. Log out, log in as **marketing@clientsphere.local** → **Imports** → upload `samples/csv/leads-mixed.csv` → see invalid/duplicate rows → import.
+5. **Leads** → New lead with source *Website* → a few seconds later it belongs to Riya (automation worker) → **Automation** shows the execution.
+6. Log in as **support@clientsphere.local** → no Leads/Pipeline in the menu; opening `/leads` shows the API's permission error.
+
+Screenshots of every main screen: [`docs/screenshots/`](docs/screenshots/).
 
 ## Demo credentials (synthetic seed data)
 
@@ -146,7 +166,8 @@ Password for every user: **`Demo@12345`**. Five wrong passwords lock an account 
 
 ## Known limitations (current)
 
-- The web UI is not built yet.
+- Kanban drag-and-drop uses the browser's native drag API (mouse); keyboard and screen-reader users move cards with each card's “Move to” menu.
+- The e2e tests re-seed the database they point at — don't point them at data you want to keep.
 - All integrations are sandbox/mock (nothing is really emailed, invited or called) — see `docs/architecture/integrations.md`.
 - Single-record API writes need phones in international format (`+91 …`); CSV imports accept national numbers.
 - Phone normalization covers common countries without `libphonenumber`; others need a `+` prefix.

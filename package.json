@@ -24,7 +24,13 @@
     "api:lint": "npm run lint -w @clientsphere/api",
     "api:typecheck": "npm run typecheck -w @clientsphere/api",
     "api:build": "npm run build -w @clientsphere/api",
-    "db:migrate": "npm run db:migrate -w @clientsphere/api -- --seed"
+    "db:migrate": "npm run db:migrate -w @clientsphere/api -- --seed",
+    "web:dev": "npm run dev -w @clientsphere/web",
+    "web:build": "npm run build -w @clientsphere/web",
+    "web:test": "npm test -w @clientsphere/web",
+    "web:lint": "npm run lint -w @clientsphere/web",
+    "web:typecheck": "npm run typecheck -w @clientsphere/web",
+    "e2e": "npm run e2e -w @clientsphere/web"
   },
   "overrides": {
     "react": "19.3.1",

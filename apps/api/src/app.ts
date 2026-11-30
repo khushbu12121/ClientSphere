@@ -37,7 +37,9 @@ export function createApp({ config, db, logger, intelligence, adapters = sandbox
     new IntelligenceClient({ baseUrl: config.INTELLIGENCE_URL, token: config.INTELLIGENCE_INTERNAL_TOKEN, timeoutMs: config.INTELLIGENCE_TIMEOUT_MS });
 
   app.disable("x-powered-by");
-  app.set("trust proxy", "loopback"); // only trust X-Forwarded-For from a local reverse proxy
+  // Only trusted proxies (the Next.js proxy, Docker's private network) may set X-Forwarded-For;
+  // without this every user behind the proxy would share one rate-limit bucket.
+  app.set("trust proxy", config.TRUST_PROXY.split(",").map((s) => s.trim()));
   app.use(requestId);
   app.use(pinoHttp({ logger, genReqId: (req) => (req as express.Request).requestId, autoLogging: { ignore: (req) => req.url === "/health" } }));
   app.use(metrics.middleware());

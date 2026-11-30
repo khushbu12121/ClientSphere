@@ -23,7 +23,7 @@ Status legend:
 | Secrets out of source control, `.env.example` only | `.env.example`, `.gitignore` | ✅ |
 | Retry-safe, idempotent jobs; failed-job recovery | Worker + `workflow_executions` | ✅ (engine + real-Redis tests) |
 | Health/readiness endpoints, structured logs, metrics, graceful shutdown | Every service | ✅ API, worker, Python (API + worker SIGTERM shutdown verified) |
-| Accessibility (semantic controls, keyboard, visible validation, states) | Web app | ⬜ |
+| Accessibility (semantic controls, keyboard, visible validation, states) | Web app | ✅ labels, aria-invalid + messages, skip link, native dialogs, keyboard Kanban, aria-sort, reduced motion; no automated a11y audit yet |
 | Performance (pagination, indexes, no N+1) | DB indexes, Python benchmark, API pagination | ✅ |
 | Data integrity (constraints, explicit state transitions, audit history, backup/restore) | `database/`, API | ✅ constraints, optimistic locking, stage rules, audit; backup ⬜ |
 
@@ -31,7 +31,7 @@ Status legend:
 
 | # | Assessment | Key features | Main location | Status |
 |---|---|---|---|---|
-| 01 | CRM frontend | Lead/contact/company profiles, relationship views, pipeline Kanban (drag & drop), opportunity detail, activity timeline, import wizard, dashboards | `apps/web` | ⬜ |
+| 01 | CRM frontend | Lead/contact/company profiles, relationship views, pipeline Kanban (drag & drop), opportunity detail, activity timeline, import wizard, dashboards | `apps/web` | ✅ 16 routes; 17 unit + 10 Playwright e2e tests; screenshots in `docs/screenshots` |
 | 02 | CRM backend APIs | CRUD + workflow APIs for leads, contacts, companies, opportunities, activities, tasks, pipelines, imports, automation rules | `apps/api` | ✅ all listed modules (173 API tests) |
 | 03 | Relational model | M:N contacts↔companies, opportunity teams, ownership, activities, custom fields, dedup keys, audit history | `database/`, custom-fields API | ✅ 39 DB tests + typed custom-field API |
 | 04 | Access control | Org/team roles, ownership, sharing rules, field restrictions, audited sensitive access | `apps/api/src/access`, `database/` | ✅ 31 access tests (mutation-checked) + sharing API + audit-log viewer |
@@ -39,7 +39,7 @@ Status legend:
 | 06 | FastAPI sales intelligence | Conversion, velocity, forecast, lead priority, stage conversion, win/loss; documented formulas | `apps/intelligence` | ✅ incl. `/analytics/sales` + dashboard forecast (7 tests vs real service) |
 | 07 | Workflow automation | Triggers, conditions, actions, delays, retries, history, loop prevention, max executions, manual retry, idempotency | `apps/api/src/automation`, `src/worker.ts` | ✅ 34 engine + 3 worker tests |
 | 08 | External integrations (sandbox) | Email + calendar sandbox, telephony mock, HMAC-signed webhooks, lead-capture endpoint, consent, logs | `apps/api/src/modules/integrations.ts`, `webhooks.ts`, `src/integrations/` | ✅ 26 tests (all clearly labelled sandbox/mock) |
-| 09 | Docker stack | Dockerfiles for web/api/intelligence/worker + Postgres + Redis, health checks, volumes, depends_on | `docker-compose.yml`, `docker/` | 🟡 postgres/redis/db-init/intelligence/api/worker written, config validated, API Dockerfile steps simulated (no Docker daemon to build images); web ⬜ |
+| 09 | Docker stack | Dockerfiles for web/api/intelligence/worker + Postgres + Redis, health checks, volumes, depends_on | `docker-compose.yml`, `docker/` | 🟡 all 7 services written, compose validated, API + web Dockerfile steps simulated (no Docker daemon to build images) |
 | 10 | Git collaboration | Branch model, PR template, review checklist, CODEOWNERS, branch-protection + migration-review docs | `.github/`, `docs/` | ⬜ |
 | 11 | CI/CD | Lint, typecheck, Node + Python tests, build, security scan, Docker build; staging/rollback **simulation** | `.github/workflows` | ⬜ |
 | 12 | Test strategy | Duplicates, relationship integrity, team access, pipeline transitions, automation retries, concurrent edits, import failures | all `tests/` | ✅ all listed areas incl. automation retries, import failures, webhook-style duplicate events (outbox/executions); webhook duplicates ✅ |

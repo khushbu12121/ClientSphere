@@ -259,3 +259,20 @@ describe("password policy", () => {
     expect(passwordProblems("Rep1-Secret!99", "rep1@clientsphere.local")).toContain("must not contain your email name");
   });
 });
+
+describe("rate limits (found by e2e: refresh must not share the login limit)", () => {
+  const strict = setupTestApp({ AUTH_RATE_LIMIT_PER_15_MIN: "3" });
+  afterAll(() => strict.close());
+
+  it("many page reloads (refreshes) are not rate limited like logins", async () => {
+    const codes = new Set<number>();
+    for (let i = 0; i < 10; i++) codes.add((await strict.http().post("/api/v1/auth/refresh").set("x-requested-with", "ClientSphere")).status);
+    expect([...codes]).toEqual([401]); // no cookie -> 401, but never 429
+  });
+
+  it("login attempts are limited per email, so other accounts still work", async () => {
+    for (let i = 0; i < 3; i++) await strict.http().post("/api/v1/auth/login").send({ email: U.rep2.email, password: "Wrong@12345" });
+    expect((await strict.http().post("/api/v1/auth/login").send({ email: U.rep2.email, password: PASSWORD })).status).toBe(429);
+    expect((await strict.http().post("/api/v1/auth/login").send({ email: U.rep1.email, password: PASSWORD })).status).toBe(200);
+  });
+});

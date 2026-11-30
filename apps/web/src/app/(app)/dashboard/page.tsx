@@ -58,8 +58,8 @@ function DashboardBody({ d }: { d: Dashboard }) {
                     <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                     <XAxis dataKey="stage" tick={{ fontSize: 11 }} interval={0} angle={-15} height={50} />
                     <YAxis tickFormatter={(v: number) => fmtCompactMoney(v)} tick={{ fontSize: 11 }} />
-                    <Tooltip formatter={(v: number, n) => (n === "Value" ? fmtMoney(v) : v)} />
-                    <Bar dataKey="Value" fill="#3b6ef6" radius={[4, 4, 0, 0]} />
+                    <Tooltip cursor={{ fill: "rgba(148,163,184,0.15)" }} formatter={(v: number, n) => (n === "Value" ? fmtMoney(v) : v)} />
+                    <Bar dataKey="Value" fill="#3b6ef6" radius={[4, 4, 0, 0]} isAnimationActive={false} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -78,11 +78,11 @@ function DashboardBody({ d }: { d: Dashboard }) {
                       <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                       <XAxis dataKey="month" tick={{ fontSize: 11 }} />
                       <YAxis tickFormatter={(v: number) => fmtCompactMoney(v)} tick={{ fontSize: 11 }} />
-                      <Tooltip formatter={(v: number) => fmtMoney(v)} />
+                      <Tooltip cursor={{ fill: "rgba(148,163,184,0.15)" }} formatter={(v: number) => fmtMoney(v)} />
                       <Legend wrapperStyle={{ fontSize: 12 }} />
-                      <Bar dataKey="Commit" stackId="f" fill="#16a34a" />
-                      <Bar dataKey="Best case" stackId="f" fill="#3b6ef6" />
-                      <Bar dataKey="Pipeline" stackId="f" fill="#94a3b8" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="Commit" stackId="f" fill="#16a34a" isAnimationActive={false} />
+                      <Bar dataKey="Best case" stackId="f" fill="#3b6ef6" isAnimationActive={false} />
+                      <Bar dataKey="Pipeline" stackId="f" fill="#94a3b8" radius={[4, 4, 0, 0]} isAnimationActive={false} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
