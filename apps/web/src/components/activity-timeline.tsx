@@ -20,7 +20,8 @@ const schema = z.object({
   body: z.string().max(10_000).optional(),
   durationMinutes: z.union([z.literal(""), z.coerce.number().int().min(0).max(1440)]).optional(),
 });
-type Values = z.infer<typeof schema>;
+type FormInput = z.input<typeof schema>;
+type Values = z.output<typeof schema>;
 
 export function ActivityTimeline({ parent }: { parent: Parent }) {
   const { can } = useAuth();
@@ -28,7 +29,7 @@ export function ActivityTimeline({ parent }: { parent: Parent }) {
   const toast = useToast();
   const key = ["activities", parent];
   const q = useQuery({ queryKey: key, queryFn: () => api<Page<Activity>>(`/activities${qs({ ...parent, pageSize: 50 })}`) });
-  const { register, handleSubmit, reset, formState: { errors } } = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { type: "NOTE" } });
+  const { register, handleSubmit, reset, formState: { errors } } = useForm<FormInput, unknown, Values>({ resolver: zodResolver(schema), defaultValues: { type: "NOTE" } });
   const create = useMutation({
     mutationFn: (v: Values) => api("/activities", { method: "POST", json: { ...parent, type: v.type, subject: v.subject, body: v.body || null, durationMinutes: v.durationMinutes === "" || v.durationMinutes == null ? null : v.durationMinutes } }),
     onSuccess: () => { reset({ type: "NOTE", subject: "", body: "" }); qc.invalidateQueries({ queryKey: ["activities"] }); toast("success", "Activity logged"); },

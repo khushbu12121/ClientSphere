@@ -1,4 +1,4 @@
-fastapi==0.115.6
+fastapi==0.165.0
 # Plain uvicorn (pure-Python h11 HTTP parser + asyncio). The [standard] extra only adds optional
 # speed-ups with native code (httptools, uvloop, watchfiles, websockets) that this service does not
 # use, and httptools is the package that failed to install in the Windows Docker build.
