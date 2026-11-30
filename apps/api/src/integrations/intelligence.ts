@@ -32,17 +32,19 @@ export class IntelligenceClient {
     this.fetchImpl = opts.fetchImpl ?? fetch;
   }
 
-  async post<T>(path: string, body: unknown, requestId: string): Promise<{ data: T; attempts: number; durationMs: number }> {
-    if (!this.opts.token) throw new AppError(503, "DEPENDENCY_UNAVAILABLE", "Lead-processing service is not configured");
+  async post<T>(path: string, body: unknown, requestId: string, callOpts: { timeoutMs?: number; retries?: number } = {}): Promise<{ data: T; attempts: number; durationMs: number }> {
+    if (!this.opts.token) throw new AppError(503, "DEPENDENCY_UNAVAILABLE", "Intelligence service is not configured");
+    const timeoutMs = callOpts.timeoutMs ?? this.timeoutMs;
+    const retries = callOpts.retries ?? this.retries;
     const started = Date.now();
     let lastProblem = "unknown error";
-    for (let attempt = 1; attempt <= this.retries + 1; attempt++) {
+    for (let attempt = 1; attempt <= retries + 1; attempt++) {
       try {
         const res = await this.fetchImpl(`${this.opts.baseUrl.replace(/\/$/, "")}${path}`, {
           method: "POST",
           headers: { "content-type": "application/json", "x-internal-token": this.opts.token, "x-request-id": requestId },
           body: JSON.stringify(body),
-          signal: AbortSignal.timeout(this.timeoutMs),
+          signal: AbortSignal.timeout(timeoutMs),
         });
         if (res.ok) return { data: (await res.json()) as T, attempts: attempt, durationMs: Date.now() - started };
         if (res.status === 422) {
@@ -55,11 +57,11 @@ export class IntelligenceClient {
         if (!RETRYABLE.has(res.status)) break;
       } catch (err) {
         if (err instanceof AppError) throw err;
-        lastProblem = (err as Error).name === "TimeoutError" ? `timeout after ${this.timeoutMs} ms` : "connection failed";
+        lastProblem = (err as Error).name === "TimeoutError" ? `timeout after ${timeoutMs} ms` : "connection failed";
       }
-      if (attempt <= this.retries) await new Promise((r) => setTimeout(r, this.backoffMs * 2 ** (attempt - 1)));
+      if (attempt <= retries) await new Promise((r) => setTimeout(r, this.backoffMs * 2 ** (attempt - 1)));
     }
-    throw new AppError(503, "DEPENDENCY_UNAVAILABLE", "Lead-processing service is unavailable. Try again shortly.", {
+    throw new AppError(503, "DEPENDENCY_UNAVAILABLE", "Intelligence service is unavailable. Try again shortly.", {
       service: "intelligence",
       reason: lastProblem,
     });

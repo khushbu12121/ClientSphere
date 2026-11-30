@@ -4,6 +4,7 @@ import type { IntelligenceClient } from "../integrations/intelligence.js";
 import type { ProviderAdapters } from "../integrations/providers.js";
 import type { Config } from "../config.js";
 import { integrationsRouter } from "./integrations.js";
+import { analyticsRouter } from "./analytics.js";
 import { importsRouter } from "./imports.js";
 import { activitiesRouter } from "./activities.js";
 import { companiesRouter } from "./companies.js";
@@ -27,6 +28,7 @@ export function crmRouter(db: Database, deps: { intelligence: IntelligenceClient
   r.use("/imports", importsRouter(db, deps.intelligence));
   r.use("/workflows", workflowsRouter(db));
   r.use("/integrations", integrationsRouter(db, deps.config, deps.adapters));
+  r.use(analyticsRouter(db, deps.intelligence)); // /dashboard, /analytics/sales
   r.use("/automation/executions", executionsRouter(db));
   return r;
 }
