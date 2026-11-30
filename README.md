@@ -1,175 +1,393 @@
-# ClientSphere — Enterprise CRM (learner project, runs locally only)
+# ClientSphere — Enterprise CRM, Sales Pipeline & Workflow Automation
 
-ClientSphere is a CRM where sales teams manage leads, contacts, companies, opportunities,
-pipelines, activities and tasks, with imports, deduplication, workflow automation,
-forecasting and sandbox integrations. It is built for the *ClientSphere Project Assessment
-Handbook* (15 assessments). **It is never deployed** — everything runs on `localhost`.
+ClientSphere is a multi-tenant Customer Relationship Management (CRM) application designed to help organizations manage leads, contacts, companies, sales opportunities, activities, tasks, imports, and workflow automation through a centralized platform.
 
-> **Build status: session 5 of several.** See [`docs/testing/session-5-report.md`](docs/testing/session-5-report.md).
-> The full application now runs: web app, API, automation worker, Python service, PostgreSQL, Redis —
-> **382 automated tests** (225 API, 17 web unit, 10 browser end-to-end, 91 Python, 39 database).
-> Remaining: OpenAPI/Swagger/Postman, GitHub Actions, Git collaboration docs, production-readiness simulation.
+The project focuses on reliable CRM operations, organization-level data isolation, role-based access control, relational data integrity, background processing, and automated testing.
 
-![Dashboard](docs/screenshots/01-dashboard.png)
+## Project Overview
+
+| Item | Details |
+|---|---|
+| Project | ClientSphere |
+| Category | Enterprise CRM |
+| Architecture | Multi-service application |
+| Frontend | Next.js, React, TypeScript, Tailwind CSS |
+| Backend | Node.js, Express, TypeScript |
+| Database | PostgreSQL 16 |
+| Query Builder | Kysely |
+| Validation | Zod |
+| Authentication | JWT with refresh-token cookies |
+| Background Jobs | BullMQ |
+| Queue and Cache | Redis 7 |
+| Intelligence Service | Python, FastAPI, Pydantic |
+| API Documentation | OpenAPI / Swagger and Postman |
+| Containerization | Docker and Docker Compose |
+| CI | GitHub Actions |
+
+## Core Features
+
+### 1. CRM Management
+- Create, view, update, and manage leads.
+- Manage contacts and companies.
+- Associate contacts with multiple companies.
+- Track ownership and team assignments.
+- Convert qualified leads into CRM records.
+
+### 2. Sales Pipeline Management
+- Manage sales pipelines and their stages.
+- View opportunities in a Kanban-style pipeline.
+- Move opportunities between stages.
+- Track stage history and opportunity collaborators.
+- Apply stage-transition validation and optimistic concurrency checks.
+
+### 3. Activities and Tasks
+- Manage calls, meetings, emails, notes, and follow-ups.
+- Assign tasks to users.
+- Track task status and priority.
+- Associate activities with relevant CRM records.
+
+### 4. Import and Data Quality
+- Import lead data using CSV files.
+- Validate and normalize imported records.
+- Preview import results and invalid rows.
+- Identify duplicate records using normalized contact information.
+- Track import jobs and row-level results.
+
+### 5. Role-Based Access Control
+The application supports the following organizational roles:
+
+- Administrator
+- Sales Manager
+- Sales Representative
+- Marketing
+- Support
+
+Permissions are checked on the server. Organization boundaries, record ownership, team visibility, record sharing, and field-level restrictions help protect CRM information.
+
+### 6. Workflow Automation
+- Configure workflow rules and triggers.
+- Process domain events.
+- Execute background automation jobs.
+- Support delayed actions, retries, and execution tracking.
+- Use idempotency controls to reduce duplicate processing.
+
+### 7. Analytics and Intelligence
+The Python FastAPI service provides stateless computation for CSV processing, normalization, lead scoring, deduplication, and analytics.
+
+It does not act as the authoritative CRM database. PostgreSQL remains the system of record.
+
+### 8. External Integrations
+The integration layer supports sandbox or mock-based integration capabilities, including:
+
+- Email sandbox
+- Calendar sandbox
+- Telephony mock
+- Inbound webhooks
+- External lead-capture endpoint
+
+Consent and integration status are tracked within the application.
 
 ## Architecture
 
-| Service | Tech | Local URL | Status |
-|---|---|---|---|
-| web | Next.js, React, TS, Tailwind, TanStack Query, RHF + Zod | **http://localhost:3100** | ✅ 17 unit + 10 e2e tests |
-| api | Express, TS, Kysely, Zod, JWT | http://localhost:4100 | ✅ 222 tests |
-| worker | Node, BullMQ (same codebase as api) | health on :4200 inside Docker | ✅ engine + real-Redis tests |
-| intelligence | Python, FastAPI, Pydantic | http://localhost:8100/docs | ✅ 91 tests incl. HTTP layer |
-| postgres | PostgreSQL 16 | localhost:55432 | ✅ |
-| redis | Redis 7 | localhost:56379 | ✅ used by the worker |
+ClientSphere is divided into independent services with clearly defined responsibilities.
 
-Details: [`docs/architecture/architecture.md`](docs/architecture/architecture.md) ·
-database & ER diagram: [`docs/architecture/database.md`](docs/architecture/database.md) ·
-assessment checklist: [`docs/assessments/requirements-checklist.md`](docs/assessments/requirements-checklist.md)
-
-## Prerequisites (Windows)
-
-- **Docker Desktop** (with WSL 2 backend) — running
-- **Node.js 20 LTS or 22** and **Git**
-- **Python 3.12+** (only to run Python tests outside Docker)
-- VS Code
-
-## First run (PowerShell, from the project folder)
-
-```powershell
-# 1. Check the ports are free (no output = free)
-netstat -ano | findstr ":3100 :4100 :8100 :55432 :56379"
-
-# 2. Create your local config and set real random secrets in it
-copy .env.example .env
-node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
-#    paste the output into INTELLIGENCE_INTERNAL_TOKEN in .env (repeat for other secrets)
-
-# 3. Start the stack (first time takes a few minutes)
-docker compose up -d --build
-
-# 4. Watch the database get migrated and seeded — should end with "database ready"
-docker compose logs db-init
-
-# 5. Open the app: http://localhost:3100  (log in with a demo account below)
-# 6. Check health
-docker compose ps
-curl http://localhost:4100/ready
-curl http://localhost:8100/health
-```
-
-### Try the API (PowerShell)
-
-```powershell
-$login = Invoke-RestMethod -Method Post -Uri http://localhost:4100/api/v1/auth/login `
-  -ContentType "application/json" -Body '{"email":"manager@clientsphere.local","password":"Demo@12345"}'
-$h = @{ Authorization = "Bearer $($login.accessToken)" }
-Invoke-RestMethod -Uri "http://localhost:4100/api/v1/opportunities?status=open&sort=amount:desc" -Headers $h |
-  Select-Object -ExpandProperty data | Format-Table name, amount, stageName
-```
-
-Log in as `rep1@…` instead and you will see fewer deals: that is the access-control rules working.
-To simulate a phone call arriving from the (mock) telephony provider, see `docs/architecture/integrations.md`.
-All endpoints: [`docs/api/endpoints.md`](docs/api/endpoints.md).
-
-### Run the API without Docker (for development)
-
-```powershell
-npm install
-# database still from Docker:  docker compose up -d postgres
-$env:DATABASE_URL = "postgresql://clientsphere:<POSTGRES_PASSWORD>@localhost:55432/clientsphere"
-npm run db:migrate            # applies migrations + seed
-$env:JWT_ACCESS_SECRET = "<64 random hex chars>"
-npm run api:dev               # http://localhost:4100, restarts on file changes
-```
-
-Open **http://localhost:8100/docs** for the intelligence service Swagger UI (calls need the
-`x-internal-token` header from your `.env`).
-
-## Tests
-
-```powershell
-# Database integrity tests (39 tests, runs inside Docker)
-docker compose run --rm --entrypoint sh db-init /dbtests/run.sh
-
-# API tests (222 tests, run in the Asia/Calcutta timezone; need the Docker postgres + redis running — they create their own clientsphere_test database).
-# The import tests start the real Python service if Python + FastAPI are installed (pip install -r apps/intelligence/requirements-dev.txt);
-# otherwise those 15 tests (imports + analytics) are reported as skipped.
-npm install
-npm run api:test
-npm run api:lint
-npm run api:typecheck
-
-# Web unit tests
-npm run web:test
-
-# Browser end-to-end tests (Playwright) against the running Docker stack.
-# One-time: npx playwright install chromium
-$env:DATABASE_URL = "postgresql://clientsphere:<POSTGRES_PASSWORD>@localhost:55432/clientsphere"   # re-seeded before the run!
-npm run e2e
-
-# Python tests (needs Python 3.12+)
-cd apps/intelligence
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements-dev.txt
-python -m pytest -v
-```
-
-Or simply: `npm run db:test`
-
-## A 5-minute demo
-
-1. Log in as **manager@clientsphere.local** → dashboard (KPIs, pipeline chart, forecast from the Python service).
-2. **Pipeline** → move “Northwind POS rollout” to Negotiation (drag, or the card's “Move to” menu).
-3. **Leads** → open Ken Watanabe → see score, custom field, activity timeline; Assign / Convert.
-4. Log out, log in as **marketing@clientsphere.local** → **Imports** → upload `samples/csv/leads-mixed.csv` → see invalid/duplicate rows → import.
-5. **Leads** → New lead with source *Website* → a few seconds later it belongs to Riya (automation worker) → **Automation** shows the execution.
-6. Log in as **support@clientsphere.local** → no Leads/Pipeline in the menu; opening `/leads` shows the API's permission error.
-
-Screenshots of every main screen: [`docs/screenshots/`](docs/screenshots/).
-
-## Demo credentials (synthetic seed data)
-
-Password for every user: **`Demo@12345`**. Five wrong passwords lock an account for 15 minutes.
-
-| Email | Role | Notes |
+| Component | Technology | Responsibility |
 |---|---|---|
-| admin@clientsphere.local | CRM Administrator | sees everything in Acme org |
-| manager@clientsphere.local | Sales Manager | manages **East Sales** |
-| westmanager@clientsphere.local | Sales Manager | manages **West Sales** |
-| rep1@clientsphere.local | Sales Rep (East) | owns Northwind, Contoso; a West lead is shared with her |
-| rep2@clientsphere.local | Sales Rep (East) | collaborator on the Contoso deal |
-| rep3@clientsphere.local | Sales Rep (West) | |
-| marketing@clientsphere.local | Marketing | cannot read contact phone numbers |
-| support@clientsphere.local | Support | cannot read opportunity amounts |
-| admin@globex.local / rep@globex.local | second organization | used to prove tenant isolation |
+| Web | Next.js, React, TypeScript | User interface and client-side state |
+| API | Express, Node.js, Kysely | Business logic, authentication, authorization, CRM data operations |
+| Intelligence | Python, FastAPI | Stateless processing and analytics |
+| Worker | Node.js, BullMQ | Background jobs, automation and retries |
+| PostgreSQL | PostgreSQL 16 | Authoritative application data |
+| Redis | Redis 7 | Queues, temporary cache and rate limiting |
 
-## Useful commands
+### Architecture Diagrams
 
-| Task | Command |
+Detailed diagrams are available in:
+
+- `docs/architecture/diagrams.md` — system architecture, database ER diagram, and service data flow.
+- `docs/architecture/architecture.md` — service responsibilities and architecture decisions.
+- `docs/architecture/database.md` — database design and relationship details.
+- `docs/architecture/automation.md` — workflow automation design.
+
+## Database Design
+
+ClientSphere uses PostgreSQL 16 as its primary relational database.
+
+The current database design contains:
+
+- 33 tables
+- 16 enum types
+- 2 SQL migrations
+
+Important database design mechanisms include:
+
+- Organization-level data isolation using composite foreign keys.
+- Many-to-many contact-company relationships.
+- Opportunity collaborators and team ownership.
+- Normalized fields and unique indexes for deduplication.
+- Typed custom-field values.
+- Append-only audit history.
+- Optimistic concurrency using version columns.
+- Idempotency for automation executions and incoming webhooks.
+
+Migration files are maintained under:
+
+`database/migrations/`
+
+Database initialization is handled by:
+
+`docker/db-init.sh`
+
+Sample seed data is maintained under:
+
+`database/seed/`
+
+## Local Development Setup
+
+### Prerequisites
+
+Install the following tools:
+
+- Node.js and npm
+- Python 3
+- Docker Desktop with Docker Compose
+- Git
+
+### 1. Clone the Repository
+
+```bash
+git clone https://github.com/khushbu12121/ClientSphere.git
+cd ClientSphere
+```
+
+### 2. Configure Environment Variables
+
+Create the local environment file using the provided example, if available:
+
+```powershell
+if (Test-Path .env.example) {
+    Copy-Item .env.example .env
+}
+```
+
+Review the environment variables required by Docker Compose and the individual services.
+
+Do not commit `.env` files, passwords, JWT secrets, API keys, or other credentials.
+
+### 3. Install Node Dependencies
+
+```bash
+npm ci
+```
+
+### 4. Build and Start the Docker Stack
+
+```bash
+docker compose up -d --build
+```
+
+Check running services:
+
+```bash
+docker compose ps
+```
+
+View service logs:
+
+```bash
+docker compose logs -f
+```
+
+Database migrations are managed through the database initialization process.
+
+### 5. Open the Application
+
+The local development ports are:
+
+| Service | Local URL / Port |
 |---|---|
-| Stop | `docker compose down` |
-| Wipe all data and start fresh | `docker compose down -v` then `docker compose up -d --build` |
-| Re-seed demo data | `docker compose run --rm db-init` |
-| Open a SQL prompt | `docker compose exec postgres psql -U clientsphere -d clientsphere` |
+| Web Application | http://localhost:3100 |
+| API | http://localhost:4100 |
+| Intelligence Service | http://localhost:8100 |
+| PostgreSQL | localhost:55432 |
+| Redis | localhost:56379 |
 
-## Troubleshooting
+The API uses the `/api/v1` route prefix. Refer to the OpenAPI specification for available endpoints and request formats.
 
-| Problem | Fix |
+### 6. Stop the Application
+
+```bash
+docker compose down
+```
+
+To remove persisted Docker volumes as well, use `docker compose down -v` only when you intentionally want to delete the local database and other persisted volume data.
+
+## API Documentation
+
+The API follows a versioned REST architecture.
+
+- Base route: `/api/v1`
+- API specification: `docs/api/openapi.yaml`
+- API documentation and endpoint notes: `docs/api/`
+- Postman collection and environment: `docs/api/`
+
+The API includes operations for CRM entities, pipeline management, imports, tasks, integrations, and automation.
+
+## Testing and Quality Assurance
+
+ClientSphere includes automated testing across multiple layers:
+
+| Test Area | Coverage |
 |---|---|
-| `port is already allocated` | Another program uses that port. Change it in `.env` (e.g. `POSTGRES_PORT=55433`) |
-| `set POSTGRES_PASSWORD in .env` | You skipped step 2 — create `.env` |
-| `db-init` exits with an error | `docker compose logs db-init` and send me the last 30 lines |
-| Scripts fail with `\r` errors | Git converted line endings. Run `git config core.autocrlf false`, delete the folder, clone again (`.gitattributes` keeps `.sh` files LF) |
-| Docker very slow on Windows | Keep the project inside the WSL filesystem or give Docker Desktop more RAM |
+| API | Backend routes, validation, authorization, and business logic |
+| Web | Frontend component and application behavior |
+| Intelligence | CSV processing, normalization, deduplication, and analytics |
+| Database | Constraints, relationships, tenant boundaries and integrity |
+| End-to-End | Authentication, role-based behavior, pipeline journeys, imports and automation |
+| Security | Dependency auditing, secret scanning and static analysis |
 
-## Known limitations (current)
+### Useful Documentation Commands
 
-- Kanban drag-and-drop uses the browser's native drag API (mouse); keyboard and screen-reader users move cards with each card's “Move to” menu.
-- The e2e tests re-seed the database they point at — don't point them at data you want to keep.
-- All integrations are sandbox/mock (nothing is really emailed, invited or called) — see `docs/architecture/integrations.md`.
-- Single-record API writes need phones in international format (`+91 …`); CSV imports accept national numbers.
-- Phone normalization covers common countries without `libphonenumber`; others need a `+` prefix.
-- Database layer uses Kysely instead of Prisma (see docs/architecture/adr-001-kysely-instead-of-prisma.md).
-- Assessment 14 is a **local simulation**; no hosting, domain or public HTTPS (learner's explicit constraint — needs evaluator approval per Handbook §13).
+Validate the API documentation:
+
+```bash
+npm run docs:validate
+```
+
+Generate and validate the Postman documentation artifacts:
+
+```bash
+npm run docs:postman
+```
+
+Run the end-to-end test suite:
+
+```bash
+npm run e2e
+```
+
+Playwright browser binaries may need to be installed before running end-to-end tests:
+
+```bash
+npx playwright install chromium
+```
+
+Additional test commands are defined in the root and workspace `package.json` files. Run `npm run` to inspect the available scripts.
+
+### Test Evidence
+
+The recorded test evidence includes:
+
+- API tests: 229 passed.
+- Web tests: 17 passed.
+- Intelligence service tests: 91 passed.
+- Database integrity tests: 39 passed.
+- End-to-end journeys: 10 passed, with the optional screenshot test skipped in the recorded run.
+
+The latest verified GitHub Actions CI run completed successfully, with all displayed jobs green.
+
+Evidence and reports are maintained under:
+
+- `docs/testing/`
+- `docs/testing/evidence/`
+- `docs/screenshots/`
+- `.github/workflows/`
+
+## Continuous Integration
+
+GitHub Actions workflows are maintained in:
+
+`.github/workflows/`
+
+The CI workflow includes automated checks for:
+
+- Linting and TypeScript validation.
+- API and frontend tests.
+- Python tests.
+- Database integrity tests.
+- End-to-end tests.
+- API documentation validation.
+- Dependency and secret security checks.
+- CodeQL analysis.
+- Docker image build and Docker Compose validation.
+
+The release workflow contains a simulated staging process. It should not be interpreted as proof of a production deployment.
+
+## Repository Structure
+
+```text
+ClientSphere/
+│
+├── apps/
+│   ├── web/                 # Next.js frontend
+│   ├── api/                 # Express REST API
+│   ├── intelligence/        # Python FastAPI service
+│   └── worker/              # BullMQ background worker
+│
+├── database/
+│   ├── migrations/          # SQL migrations
+│   ├── seed/                # Sample seed data
+│   └── tests/               # Database integrity tests
+│
+├── docker/                  # Docker initialization scripts
+│
+├── docs/
+│   ├── api/                 # OpenAPI and Postman documentation
+│   ├── architecture/        # Architecture and database design
+│   ├── assessments/         # Assessment documentation
+│   ├── incidents/           # Incident reports
+│   ├── operations/          # Operational documentation
+│   ├── screenshots/         # Application screenshots
+│   └── testing/             # Test plans and evidence
+│
+├── scripts/                 # Development and validation scripts
+│
+├── .github/
+│   └── workflows/           # GitHub Actions workflows
+│
+├── docker-compose.yml
+├── package.json
+└── README.md
+```
+
+## Security and Reliability
+
+The application incorporates security and reliability mechanisms such as:
+
+- JWT-based authentication and refresh-token handling.
+- Server-side role and resource authorization.
+- Organization-level tenant isolation.
+- Input validation using Zod and Pydantic.
+- Password hashing.
+- HTTP security headers.
+- Rate limiting and request identifiers.
+- Safe error responses without exposing stack traces.
+- Database constraints and transaction boundaries.
+- Idempotent background jobs and webhook processing.
+- Audit logging for important operations.
+
+All assessment and demonstration data should be synthetic. External integrations are sandbox or mock-based.
+
+## Known Limitations and Scope
+
+- The project is verified through local execution and automated CI; it has not been deployed to a public production environment.
+- The release workflow's staging simulation is not a live production deployment.
+- External email, calendar, and telephony capabilities use sandbox or mock integrations.
+- Formal Git collaboration evidence for the dedicated PR review and branch-protection assessment remains incomplete.
+- Production domain, HTTPS, backup/restore, and deployment evidence are not claimed.
+
+## Project Documentation
+
+Additional technical documentation is available in the `docs/` directory, including architecture, database design, API specifications, testing strategy, operational notes, incident reports, and assessment evidence.
+
+## Author
+
+**Khushbu Bansal**
+
+GitHub: [khushbu12121](https://github.com/khushbu12121)
+
+Repository: [ClientSphere](https://github.com/khushbu12121/ClientSphere)
+
+---
+
+*ClientSphere — Enterprise CRM, Sales Pipeline & Workflow Automation.*
