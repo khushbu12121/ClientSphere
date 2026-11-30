@@ -1,0 +1,102 @@
+# ClientSphere API v1 — endpoint reference
+
+Base URL (local): `http://localhost:4100/api/v1`. The full OpenAPI/Swagger spec and Postman
+collection (Assessment 13) are generated in a later session from this contract.
+
+## Conventions
+
+| Topic | Rule |
+|---|---|
+| Auth | `Authorization: Bearer <accessToken>` on every route except `/auth/login`, `/auth/refresh`, `/auth/logout`, `/health`, `/ready`, `/metrics` |
+| Access token | JWT HS256, 15 min, issuer `clientsphere-api`, audience `clientsphere` |
+| Refresh token | httpOnly cookie `cs_refresh`, `SameSite=Strict`, path `/api/v1/auth`, rotated on every use |
+| CSRF | `/auth/refresh` and `/auth/logout` require header `x-requested-with: ClientSphere` |
+| Request id | Send `x-request-id` (8–64 chars of `A-Za-z0-9._-`) or one is generated; echoed in the response header and in every error body |
+| Pagination | `?page=1&pageSize=25` (max 100) → `{ data: [...], meta: { page, pageSize, total, totalPages } }` |
+| Sorting | `?sort=<field>:asc\|desc` — only the fields listed per endpoint (others → 400) |
+| Search | `?q=` — case-insensitive, parameterized, `%` and `_` are literal |
+| Updates | `PATCH` bodies must include the record's current `version` (optimistic locking). Stale version → `409 VERSION_CONFLICT` |
+| Deletes | Soft delete (`deletedAt`), `204 No Content` |
+| Invisible records | `404` (not `403`), so ids from other teams/orgs are not confirmed to exist |
+| Rate limits | 300 req/min per IP on `/api/v1`; 20 per 15 min on auth endpoints → `429` + `Retry-After` |
+
+## Error format
+
+```json
+{ "error": { "code": "VALIDATION_ERROR", "message": "Invalid request body", "requestId": "4f1c…",
+             "details": [{ "field": "email", "message": "must be a valid email" }] } }
+```
+
+| Status | Code | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | bad body/query/params, DB CHECK rule broken |
+| 400 | `INVALID_TRANSITION` | stage not in pipeline, same stage, new deal in closed stage |
+| 401 | `UNAUTHORIZED` / `INVALID_CREDENTIALS` / `TOKEN_REUSED` | no/invalid token, wrong login, replayed refresh token |
+| 403 | `FORBIDDEN` / `FIELD_RESTRICTED` | missing permission, can view but not edit, writing a restricted field |
+| 404 | `NOT_FOUND` | unknown or not visible |
+| 409 | `DUPLICATE` | same email/domain/link exists (`details.duplicateOf` gives the existing id) |
+| 409 | `VERSION_CONFLICT` | someone else saved first |
+| 409 | `INVALID_TRANSITION` / `CONFLICT` | converted lead edited, company with open deals deleted |
+| 423 | `ACCOUNT_LOCKED` | 5 failed logins → locked 15 min |
+| 429 | `RATE_LIMITED` | too many requests |
+| 503 | `DEPENDENCY_UNAVAILABLE` | database down |
+| 500 | `INTERNAL_ERROR` | anything unexpected — message is generic, details only in server logs |
+
+## Endpoints
+
+### Auth
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/auth/login` | `{email, password}` → `{accessToken, tokenType, expiresIn, user}` + cookie |
+| POST | `/auth/refresh` | cookie → new access token + rotated cookie |
+| POST | `/auth/logout` | revokes this session (idempotent) |
+| POST | `/auth/logout-all` | revokes every session of the user |
+| GET | `/auth/me` | user, teams, managed teams, permissions |
+| POST | `/auth/change-password` | `{currentPassword, newPassword}` — policy enforced, other sessions revoked |
+
+### Leads — permissions `lead:read|write|delete|assign`
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/leads` | filters `status` (comma list), `source`, `ownerId` (`me`/`unassigned`/uuid), `minScore`, `createdFrom`, `createdTo`, `q`; sort `createdAt, updatedAt, score, lastName, status` |
+| POST | `/leads` | email **or** phone required; phone in international format; duplicate email → 409 |
+| GET | `/leads/:id` | |
+| PATCH | `/leads/:id` | partial + `version`; converted leads are read-only |
+| DELETE | `/leads/:id` | soft delete |
+| POST | `/leads/:id/assign` | `{ownerId, version}` — owner must be an active sales user in the same org |
+| POST | `/leads/:id/convert` | `{companyId?, createOpportunity?: {name, amount, expectedCloseDate?}}` — one transaction; reuses a contact with the same email |
+
+### Contacts — `contact:read|write|delete`
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/contacts` | filters `companyId`, `ownerId`, `q`; sort `lastName, firstName, createdAt, updatedAt` |
+| POST | `/contacts` | optional `companies: [{companyId, isPrimary, jobTitle}]` (max one primary) |
+| GET | `/contacts/:id` | includes companies, opportunities, recent activities; **writes a SENSITIVE_READ audit row** |
+| PATCH / DELETE | `/contacts/:id` | |
+| POST | `/contacts/:id/companies` | link `{companyId, isPrimary, jobTitle, startedAt, endedAt}`; `isPrimary` moves the primary flag |
+| DELETE | `/contacts/:id/companies/:companyId` | unlink |
+
+### Companies — `company:read|write|delete`
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/companies` | filters `industry`, `ownerId`, `q` (name/domain); sort `name, createdAt, updatedAt, employeeCount, annualRevenue` |
+| POST | `/companies` | domain normalized (`https://www.X.com/a` → `x.com`); duplicate domain → 409 |
+| GET | `/companies/:id` | includes contacts and opportunities |
+| PATCH | `/companies/:id` | |
+| DELETE | `/companies/:id` | 409 while it has open opportunities |
+
+### Opportunities & pipelines — `opportunity:read|write|delete|reopen`
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/opportunities` | filters `pipelineId, stageId, ownerId, companyId, status (open/won/lost), closingFrom, closingTo, minAmount, q`; sort `createdAt, updatedAt, amount, expectedCloseDate, name, probability` |
+| POST | `/opportunities` | starts in the first open stage unless `stageId` (open) given |
+| GET | `/opportunities/:id` | includes stage, company, collaborators, contacts, stage history |
+| PATCH | `/opportunities/:id` | reassigning requires manager/admin |
+| PATCH | `/opportunities/:id/stage` | `{stageId, version, lostReason?}` — same pipeline only; lost needs a reason; won/lost sets `closedAt` and probability 100/0; reopening needs `opportunity:reopen` |
+| DELETE | `/opportunities/:id` | |
+| POST / DELETE | `/opportunities/:id/collaborators[/:userId]` | owner or manager; sales users only; splits ≤ 100% (DB trigger) |
+| POST | `/opportunities/:id/contacts` | |
+| GET | `/pipelines` | pipelines with ordered stages |
+| GET | `/pipelines/:id/board` | Kanban columns: `count`, `totalAmount`, up to `perStage` cards (default 50) |
+
+### Probes (no auth)
+`GET /health` (liveness) · `GET /ready` (checks the database; 503 when it is down) · `GET /metrics` (Prometheus text)

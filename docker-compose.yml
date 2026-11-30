@@ -1,6 +1,6 @@
 # ClientSphere local stack.  Start:  docker compose up -d --build
-# Session 1 status: postgres, redis, db-init, intelligence are runnable.
-# api, worker, web are added in the next build session (their source does not exist yet).
+# Services: postgres, db-init (migrations + seed), redis, intelligence, api.
+# worker and web are added in later build sessions.
 
 name: clientsphere
 
@@ -64,6 +64,30 @@ services:
     ports:
       - "127.0.0.1:${INTELLIGENCE_PORT:-8100}:8000"
     networks: [app]
+    stop_grace_period: 15s
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    depends_on:
+      postgres: { condition: service_healthy }
+      db-init: { condition: service_completed_successfully }
+      intelligence: { condition: service_started }
+    environment:
+      API_PORT: "4000"
+      DATABASE_URL: postgresql://${POSTGRES_USER:-clientsphere}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-clientsphere}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET in .env}
+      JWT_ACCESS_TTL_SECONDS: ${JWT_ACCESS_TTL_SECONDS:-900}
+      REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-7}
+      CORS_ORIGINS: http://localhost:${WEB_PORT:-3100}
+      INTELLIGENCE_URL: http://intelligence:8000
+      INTELLIGENCE_INTERNAL_TOKEN: ${INTELLIGENCE_INTERNAL_TOKEN}
+      LOG_LEVEL: info
+    ports:
+      - "127.0.0.1:${API_PORT:-4100}:4000"
+    networks: [data, app]   # the only service on both networks
     stop_grace_period: 15s
     restart: unless-stopped
 

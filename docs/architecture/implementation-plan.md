@@ -17,3 +17,4 @@ Work is split into stages that each end with a passing check, so errors are caug
 ## Session log
 
 - **Session 1 (build sandbox without package-registry access):** stages 1–3 done and verified where tooling existed. Express/Next/Prisma/FastAPI/BullMQ could not be installed, so stages 4+ start next session. See `docs/testing/session-1-report.md`.
+- **Session 2:** package registries available, but Prisma's engine host blocked → switched to Kysely (ADR-001, approved by learner). Stage 4 (API foundation, auth, RBAC + resource policies) and most of stage 5 (leads, contacts, companies, opportunities, pipelines) done and verified. See `docs/testing/session-2-report.md`.

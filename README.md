@@ -5,19 +5,20 @@ pipelines, activities and tasks, with imports, deduplication, workflow automatio
 forecasting and sandbox integrations. It is built for the *ClientSphere Project Assessment
 Handbook* (15 assessments). **It is never deployed** — everything runs on `localhost`.
 
-> **Build status: session 1 of several.** See [`docs/testing/session-1-report.md`](docs/testing/session-1-report.md)
+> **Build status: session 2 of several.** See [`docs/testing/session-2-report.md`](docs/testing/session-2-report.md)
 > for exactly what exists, what is verified, and what is not built yet.
-> Short version: database ✅ and Python intelligence service ✅ are built and tested;
-> the Express API, worker and Next.js web app are **not built yet**.
+> Short version: database ✅, Python intelligence service ✅ and the Express API core ✅
+> (auth, permissions, leads/contacts/companies/opportunities/pipelines) are built and tested —
+> 234 automated tests. The worker and the Next.js web app are **not built yet**.
 
 ## Architecture
 
 | Service | Tech | Local URL | Status |
 |---|---|---|---|
 | web | Next.js, React, TS, Tailwind, TanStack Query | http://localhost:3100 | ⬜ next session |
-| api | Express, TS, Kysely, Zod, JWT | http://localhost:4100 | ⬜ next session |
+| api | Express, TS, Kysely, Zod, JWT | http://localhost:4100 | ✅ core CRM + auth (104 tests); imports/automation/activities next |
 | worker | Node, BullMQ | — | ⬜ next session |
-| intelligence | Python, FastAPI, Pydantic | http://localhost:8100/docs | ✅ logic tested, HTTP layer written |
+| intelligence | Python, FastAPI, Pydantic | http://localhost:8100/docs | ✅ 91 tests incl. HTTP layer |
 | postgres | PostgreSQL 16 | localhost:55432 | ✅ |
 | redis | Redis 7 | localhost:56379 | ✅ (configured) |
 
@@ -51,7 +52,32 @@ docker compose logs db-init
 
 # 5. Check health
 docker compose ps
+curl http://localhost:4100/ready
 curl http://localhost:8100/health
+```
+
+### Try the API (PowerShell)
+
+```powershell
+$login = Invoke-RestMethod -Method Post -Uri http://localhost:4100/api/v1/auth/login `
+  -ContentType "application/json" -Body '{"email":"manager@clientsphere.local","password":"Demo@12345"}'
+$h = @{ Authorization = "Bearer $($login.accessToken)" }
+Invoke-RestMethod -Uri "http://localhost:4100/api/v1/opportunities?status=open&sort=amount:desc" -Headers $h |
+  Select-Object -ExpandProperty data | Format-Table name, amount, stageName
+```
+
+Log in as `rep1@…` instead and you will see fewer deals: that is the access-control rules working.
+All endpoints: [`docs/api/endpoints.md`](docs/api/endpoints.md).
+
+### Run the API without Docker (for development)
+
+```powershell
+npm install
+# database still from Docker:  docker compose up -d postgres
+$env:DATABASE_URL = "postgresql://clientsphere:<POSTGRES_PASSWORD>@localhost:55432/clientsphere"
+npm run db:migrate            # applies migrations + seed
+$env:JWT_ACCESS_SECRET = "<64 random hex chars>"
+npm run api:dev               # http://localhost:4100, restarts on file changes
 ```
 
 Open **http://localhost:8100/docs** for the intelligence service Swagger UI (calls need the
@@ -62,6 +88,12 @@ Open **http://localhost:8100/docs** for the intelligence service Swagger UI (cal
 ```powershell
 # Database integrity tests (39 tests, runs inside Docker)
 docker compose run --rm --entrypoint sh db-init /dbtests/run.sh
+
+# API tests (104 tests; need the Docker postgres running — they create their own clientsphere_test database)
+npm install
+npm run api:test
+npm run api:lint
+npm run api:typecheck
 
 # Python tests (needs Python 3.12+)
 cd apps/intelligence
@@ -75,7 +107,7 @@ Or simply: `npm run db:test`
 
 ## Demo credentials (synthetic seed data)
 
-Password for every user: **`Demo@12345`**. Login itself arrives with the API in the next session.
+Password for every user: **`Demo@12345`**. Five wrong passwords lock an account for 15 minutes.
 
 | Email | Role | Notes |
 |---|---|---|
@@ -110,7 +142,8 @@ Password for every user: **`Demo@12345`**. Login itself arrives with the API in 
 
 ## Known limitations (current)
 
-- API, worker and web UI not built yet (next session).
+- Worker (automation), imports API, activities/tasks API, integrations and web UI are not built yet.
+- Single-record API writes need phones in international format (`+91 …`); CSV imports accept national numbers.
 - Phone normalization covers common countries without `libphonenumber`; others need a `+` prefix.
 - Database layer uses Kysely instead of Prisma (see docs/architecture/adr-001-kysely-instead-of-prisma.md).
 - Assessment 14 is a **local simulation**; no hosting, domain or public HTTPS (learner's explicit constraint — needs evaluator approval per Handbook §13).

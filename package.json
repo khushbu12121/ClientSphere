@@ -18,6 +18,12 @@
     "db:reseed": "docker compose run --rm db-init",
     "db:test": "docker compose run --rm --entrypoint sh db-init /dbtests/run.sh",
     "db:psql": "docker compose exec postgres psql -U clientsphere -d clientsphere",
-    "py:test": "cd apps/intelligence && python -m pytest -v"
+    "py:test": "cd apps/intelligence && python -m pytest -v",
+    "api:dev": "npm run dev -w @clientsphere/api",
+    "api:test": "npm test -w @clientsphere/api",
+    "api:lint": "npm run lint -w @clientsphere/api",
+    "api:typecheck": "npm run typecheck -w @clientsphere/api",
+    "api:build": "npm run build -w @clientsphere/api",
+    "db:migrate": "npm run db:migrate -w @clientsphere/api -- --seed"
   }
 }

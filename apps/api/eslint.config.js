@@ -7,9 +7,11 @@ export default tseslint.config(
   ...tseslint.configs.recommended,
   {
     rules: {
-      "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
+      // Leading underscore = intentionally unused (e.g. fields stripped from API responses).
+      "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
       "no-console": "error",
-      eqeqeq: "error",
+      // `x == null` (null OR undefined) is the only allowed loose comparison.
+      eqeqeq: ["error", "always", { null: "ignore" }],
     },
   },
 );
