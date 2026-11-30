@@ -15,7 +15,7 @@ Handbook* (15 assessments). **It is never deployed** — everything runs on `loc
 | Service | Tech | Local URL | Status |
 |---|---|---|---|
 | web | Next.js, React, TS, Tailwind, TanStack Query | http://localhost:3100 | ⬜ next session |
-| api | Express, TS, Prisma, Zod, JWT | http://localhost:4100 | ⬜ next session |
+| api | Express, TS, Kysely, Zod, JWT | http://localhost:4100 | ⬜ next session |
 | worker | Node, BullMQ | — | ⬜ next session |
 | intelligence | Python, FastAPI, Pydantic | http://localhost:8100/docs | ✅ logic tested, HTTP layer written |
 | postgres | PostgreSQL 16 | localhost:55432 | ✅ |
@@ -112,5 +112,5 @@ Password for every user: **`Demo@12345`**. Login itself arrives with the API in 
 
 - API, worker and web UI not built yet (next session).
 - Phone normalization covers common countries without `libphonenumber`; others need a `+` prefix.
-- Prisma models are generated next session with `prisma db pull` from the tested SQL migrations.
+- Database layer uses Kysely instead of Prisma (see docs/architecture/adr-001-kysely-instead-of-prisma.md).
 - Assessment 14 is a **local simulation**; no hosting, domain or public HTTPS (learner's explicit constraint — needs evaluator approval per Handbook §13).

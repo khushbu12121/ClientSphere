@@ -1,6 +1,6 @@
 -- ClientSphere 0001_init
--- Core relational model. Naming follows Prisma conventions (<table>_pkey, _key, _idx, _fkey)
--- so `prisma migrate diff` stays clean. Constraints Prisma cannot express live in 0002.
+-- Core relational model. Naming: <table>_pkey, <table>_<cols>_key (unique), _idx (index), _fkey (FK).
+-- Rules needing partial indexes, CHECKs or triggers live in 0002.
 
 -- ---------- Enums ----------
 CREATE TYPE "UserRole" AS ENUM ('SALES_REP', 'SALES_MANAGER', 'MARKETING', 'SUPPORT', 'ADMIN');

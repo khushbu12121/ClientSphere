@@ -34,7 +34,7 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-clientsphere}
       SEED: ${SEED:-true}
     volumes:
-      - ./database/prisma/migrations:/migrations:ro
+      - ./database/migrations:/migrations:ro
       - ./database/seed:/seed:ro
       - ./database/tests:/dbtests:ro
       - ./docker/db-init.sh:/db-init.sh:ro

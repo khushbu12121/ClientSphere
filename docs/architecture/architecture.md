@@ -5,9 +5,9 @@
 | Service | Tech | Owns | Does NOT own |
 |---|---|---|---|
 | `web` | Next.js (App Router), React, TS, Tailwind, TanStack Query, React Hook Form, Zod | UI state only | Any business data |
-| `api` | Node.js, Express, TS, Prisma, Zod, JWT | **All authoritative CRM data** (system of record via PostgreSQL), authZ, audit | Heavy CSV processing, analytics maths |
+| `api` | Node.js, Express, TS, Kysely, Zod, JWT | **All authoritative CRM data** (system of record via PostgreSQL), authZ, audit | Heavy CSV processing, analytics maths |
 | `intelligence` | Python 3, FastAPI, Pydantic | Stateless computation: CSV parsing/normalization/scoring, analytics formulas | Nothing persisted. Receives data from `api`, returns results |
-| `worker` | Node.js, BullMQ | Executes automation jobs, delayed actions, retries | Writes go through the same Prisma models + rules as `api` |
+| `worker` | Node.js, BullMQ | Executes automation jobs, delayed actions, retries | Writes go through the same Kysely repositories + rules as `api` |
 | `postgres` | PostgreSQL 16 | System of record | — |
 | `redis` | Redis 7 | BullMQ queues, short-lived cache, rate-limit counters | Never authoritative data |
 
@@ -19,11 +19,11 @@
 flowchart LR
   B[Browser] -->|HTTPS in prod-sim / HTTP local| W[web :3100]
   W -->|REST /api/v1 + JWT| A[api :4100]
-  A -->|Prisma| P[(PostgreSQL :55432)]
+  A -->|Kysely + pg| P[(PostgreSQL :55432)]
   A -->|HTTP, internal token, 5s timeout| I[intelligence :8100]
   A -->|enqueue| R[(Redis :56379)]
   K[worker] -->|consume| R
-  K -->|Prisma| P
+  K -->|Kysely + pg| P
   X[External sandbox senders] -->|HMAC-signed webhook| A
 ```
 

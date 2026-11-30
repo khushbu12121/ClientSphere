@@ -73,6 +73,9 @@ Relationships are **never** stored in JSON.
 
 `database/tests/integrity.test.sql` — 39 tests, each attempting an operation the database must refuse (or allow). Latest run: `docs/testing/evidence/db-integrity-tests.txt` (39 passed, 0 failed).
 
-## Prisma
+## Query layer
 
-SQL-first: `database/prisma/migrations/*` are applied with `prisma migrate deploy`; models are generated with `prisma db pull`. Migration `0002_integrity_rules` holds rules Prisma cannot express (partial indexes, CHECKs, triggers), and is reviewed by hand (see `docs/git/migration-review.md`, planned).
+Migrations in `database/migrations/*` are plain SQL, applied in order by `docker/db-init.sh`
+(tracked in `_cs_migrations`). The API uses **Kysely**; its TypeScript types in
+`apps/api/src/db/types.ts` are generated from the migrated database with `npm run db:types`,
+so types cannot drift from the schema. Why not Prisma: `adr-001-kysely-instead-of-prisma.md`.

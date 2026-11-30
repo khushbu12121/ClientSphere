@@ -1,7 +1,7 @@
 -- ClientSphere synthetic seed data. ALL data is fictional.
 -- Every demo user's password is:  Demo@12345   (scrypt hash, see apps/api/src/auth/password.ts)
 -- Re-runnable: wipes tenant data first. Dates are relative to now() so the demo stays current.
--- Run:  npm run db:seed   (which calls: prisma db execute --file database/seed/seed.sql)
+-- Run:  docker compose run --rm db-init   (or: psql "$DATABASE_URL" -f database/seed/seed.sql)
 
 BEGIN;
 SET LOCAL client_min_messages = warning;

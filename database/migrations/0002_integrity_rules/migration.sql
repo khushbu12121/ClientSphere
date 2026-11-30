@@ -1,6 +1,6 @@
 -- ClientSphere 0002_integrity_rules
--- Rules that Prisma's schema language cannot express. Kept in a separate, reviewed
--- migration so `prisma migrate diff` noise is limited to this file (see docs/database.md).
+-- Partial unique indexes (dedup keys), CHECK constraints and triggers.
+-- Kept separate from table definitions so integrity rules are easy to review.
 
 -- ---------- Deduplication keys (partial unique indexes) ----------
 -- Only live (not soft-deleted) rows take part in dedup.
