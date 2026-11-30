@@ -9,6 +9,7 @@ import { AppError, forbidden, notFound, versionConflict } from "../lib/errors.js
 import { likeEscape, pageMeta, paginationQuery, parse, parseSort, toNumber, uuidParam } from "../lib/http.js";
 import { fields, normalizeEmail, normalizePhone } from "../lib/normalize.js";
 import { currentUser } from "../middleware/core.js";
+import { readCustomValues } from "./record-extras.js";
 
 export function toContactDto(u: AuthUser, row: Record<string, unknown>) {
   const { deletedAt: _d, emailNormalized: _e, phoneNormalized: _p, ...rest } = row;
@@ -112,6 +113,7 @@ export function contactsRouter(db: Database): Router {
     res.json({
       data: {
         ...toContactDto(u, contact),
+        customFields: await readCustomValues(db, u.organizationId, "CONTACT", contact.id),
         companies,
         opportunities: opportunities.map((o) => maskFields(u, "OPPORTUNITY", { ...o, amount: toNumber(o.amount) })),
         activities,

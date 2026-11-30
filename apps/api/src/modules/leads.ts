@@ -9,6 +9,7 @@ import { AppError, forbidden, notFound, versionConflict } from "../lib/errors.js
 import { likeEscape, pageMeta, paginationQuery, parse, parseSort, uuidParam } from "../lib/http.js";
 import { fields, normalizeEmail, normalizePhone } from "../lib/normalize.js";
 import { currentUser } from "../middleware/core.js";
+import { readCustomValues } from "./record-extras.js";
 import { createOpportunityRecord } from "./opportunities.js";
 import { emitEvent } from "../automation/events.js";
 
@@ -144,7 +145,7 @@ export function leadsRouter(db: Database): Router {
     const u = currentUser(req);
     assertPermission(u, "lead:read");
     const lead = await loadVisibleLead(db, u, parse(uuidParam, req.params.id, "id"));
-    res.json({ data: toLeadDto(u, lead) });
+    res.json({ data: { ...toLeadDto(u, lead), customFields: await readCustomValues(db, u.organizationId, "LEAD", lead.id) } });
   });
 
   r.post("/", async (req, res) => {

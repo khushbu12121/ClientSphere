@@ -137,5 +137,41 @@ If the Python service is down or slow (15 s timeout, 2 retries) → `503 DEPENDE
 | GET | `/automation/executions/:id` | with trigger, causation depth, results / last error |
 | POST | `/automation/executions/:id/retry` | FAILED or DEAD → PENDING (202) |
 
+### Dashboard & analytics
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/dashboard` | `?periodStart&periodEnd` (default ±90 days). Sections by role: `leads`, `pipeline`, `forecast`, `recentActivities`, `tasksDue` (null when your role has no access). Forecast comes from the Python service; if it is down → `{available:false, reason}` (never invented numbers) |
+| GET | `/analytics/sales` | `analytics:read`. Win/loss, velocity, stage conversion, forecast, lead priority, assumptions — over records visible to you. 503 if the Python service is down |
+
+### Integrations (all sandbox / mock) — see `docs/architecture/integrations.md`
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/integrations` | status per integration (`CONNECTED`/`DISCONNECTED`, last success, last error, last-24 h counts) |
+| PATCH | `/integrations/:kind` | admin: `{status}` |
+| GET | `/integrations/logs` | admin: per-attempt log (`?kind&success`) |
+| GET | `/integrations/webhook-secret` | admin: this org's signing secret + URLs (audited) |
+| POST | `/integrations/email/send` | `{leadId\|contactId, subject, body, opportunityId?}`; consent checked; optional `Idempotency-Key` header; creates EMAIL activity |
+| GET | `/integrations/email/outbox` | sandbox outbox |
+| POST | `/integrations/calendar/events` | `{title, startsAt, endsAt, contactIds[], leadId?, opportunityId?}`; creates MEETING activity |
+| POST | `/integrations/telephony/calls` | mock dial `{leadId\|contactId}` → 202 `{callId, status:"ringing"}`; phone consent checked |
+| POST / GET | `/integrations/consents` | record / read consent (latest wins, history kept) |
+
+### Public, HMAC-signed (no JWT)
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/webhooks/:orgSlug/telephony-mock` | header `x-cs-signature: t=…,v1=…`; body `{id, type, data}`; `call.completed` → CALL activity on the contact/lead with that number; duplicate `id` → `200 {duplicate:true}` |
+| POST | `/public/lead-capture/:orgSlug` | signed form post `{submissionId, firstName, lastName, email?, phone?, company?, jobTitle?, marketingConsent}` → always `202 {accepted:true}` |
+
+### Custom fields, sharing, audit
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/custom-fields?entityType=` | definitions |
+| POST / DELETE | `/custom-fields[/:id]` | admin; types `TEXT, NUMBER, DATE, BOOLEAN, SELECT` |
+| GET / PUT | `/custom-fields/values/:entityType/:entityId` | `PUT {values:{key: value\|null}}` — typed validation; requires edit rights. Also returned as `customFields` on record detail |
+| GET | `/shares?entityType&entityId` | who a record is shared with |
+| POST | `/shares` | `{entityType, entityId, userId\|teamId, access: READ\|EDIT}` — owner, manager or admin; re-sharing updates access |
+| DELETE | `/shares/:id` | |
+| GET | `/audit-logs` | admin; filters `entityType, entityId, actorId, action, from, to`; viewing is itself audited |
+
 ### Probes (no auth)
 `GET /health` (liveness) · `GET /ready` (checks the database; 503 when it is down) · `GET /metrics` (Prometheus text)

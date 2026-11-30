@@ -5,18 +5,19 @@ pipelines, activities and tasks, with imports, deduplication, workflow automatio
 forecasting and sandbox integrations. It is built for the *ClientSphere Project Assessment
 Handbook* (15 assessments). **It is never deployed** — everything runs on `localhost`.
 
-> **Build status: session 3 of several.** See [`docs/testing/session-3-report.md`](docs/testing/session-3-report.md)
+> **Build status: session 4 of several.** See [`docs/testing/session-4-report.md`](docs/testing/session-4-report.md)
 > for exactly what exists, what is verified, and what is not built yet.
-> Short version: database ✅, Python intelligence service ✅, the Express API ✅ (auth, permissions,
-> all CRM records, activities, tasks, CSV imports, workflows) and the automation worker ✅ are built
-> and tested — 303 automated tests. The Next.js web app is **not built yet**.
+> Short version: the whole backend is built and tested — database, Python intelligence service,
+> Express API (auth, permissions, CRM records, activities, tasks, imports, workflows, integrations,
+> dashboard/analytics, custom fields, sharing, audit) and the automation worker: **352 automated tests**.
+> The Next.js web app is **not built yet**.
 
 ## Architecture
 
 | Service | Tech | Local URL | Status |
 |---|---|---|---|
 | web | Next.js, React, TS, Tailwind, TanStack Query | http://localhost:3100 | ⬜ next session |
-| api | Express, TS, Kysely, Zod, JWT | http://localhost:4100 | ✅ 173 tests |
+| api | Express, TS, Kysely, Zod, JWT | http://localhost:4100 | ✅ 222 tests |
 | worker | Node, BullMQ (same codebase as api) | health on :4200 inside Docker | ✅ engine + real-Redis tests |
 | intelligence | Python, FastAPI, Pydantic | http://localhost:8100/docs | ✅ 91 tests incl. HTTP layer |
 | postgres | PostgreSQL 16 | localhost:55432 | ✅ |
@@ -67,6 +68,7 @@ Invoke-RestMethod -Uri "http://localhost:4100/api/v1/opportunities?status=open&s
 ```
 
 Log in as `rep1@…` instead and you will see fewer deals: that is the access-control rules working.
+To simulate a phone call arriving from the (mock) telephony provider, see `docs/architecture/integrations.md`.
 All endpoints: [`docs/api/endpoints.md`](docs/api/endpoints.md).
 
 ### Run the API without Docker (for development)
@@ -89,9 +91,9 @@ Open **http://localhost:8100/docs** for the intelligence service Swagger UI (cal
 # Database integrity tests (39 tests, runs inside Docker)
 docker compose run --rm --entrypoint sh db-init /dbtests/run.sh
 
-# API tests (173 tests; need the Docker postgres + redis running — they create their own clientsphere_test database).
+# API tests (222 tests, run in the Asia/Calcutta timezone; need the Docker postgres + redis running — they create their own clientsphere_test database).
 # The import tests start the real Python service if Python + FastAPI are installed (pip install -r apps/intelligence/requirements-dev.txt);
-# otherwise those 10 tests are reported as skipped.
+# otherwise those 15 tests (imports + analytics) are reported as skipped.
 npm install
 npm run api:test
 npm run api:lint
@@ -144,7 +146,8 @@ Password for every user: **`Demo@12345`**. Five wrong passwords lock an account 
 
 ## Known limitations (current)
 
-- Integrations (calendar/telephony/webhooks/lead capture), analytics API, custom fields API, sharing API and the web UI are not built yet.
+- The web UI is not built yet.
+- All integrations are sandbox/mock (nothing is really emailed, invited or called) — see `docs/architecture/integrations.md`.
 - Single-record API writes need phones in international format (`+91 …`); CSV imports accept national numbers.
 - Phone normalization covers common countries without `libphonenumber`; others need a `+` prefix.
 - Database layer uses Kysely instead of Prisma (see docs/architecture/adr-001-kysely-instead-of-prisma.md).

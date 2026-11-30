@@ -8,6 +8,7 @@ import { AppError, forbidden, notFound, versionConflict } from "../lib/errors.js
 import { likeEscape, pageMeta, paginationQuery, parse, parseSort, toNumber, uuidParam } from "../lib/http.js";
 import { fields } from "../lib/normalize.js";
 import { currentUser } from "../middleware/core.js";
+import { readCustomValues } from "./record-extras.js";
 import { emitEvent } from "../automation/events.js";
 
 export function toOpportunityDto(u: AuthUser, row: Record<string, unknown>) {
@@ -183,6 +184,7 @@ export function opportunitiesRouter(db: Database): Router {
     res.json({
       data: {
         ...toOpportunityDto(u, opp),
+        customFields: await readCustomValues(db, u.organizationId, "OPPORTUNITY", opp.id),
         stage: stage && { id: stage.id, name: stage.name, stageType: stage.stageType },
         company: company ?? null,
         collaborators,

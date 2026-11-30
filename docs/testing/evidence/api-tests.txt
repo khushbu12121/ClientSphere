@@ -1,182 +1,231 @@
 
  RUN  v3.2.7 /home/claude/clientsphere/apps/api
 
- ✓ tests/crm.test.ts > leads: create, validate, deduplicate > creates a lead owned by the rep, normalizing email and phone for dedup 314ms
- ✓ tests/crm.test.ts > leads: create, validate, deduplicate > returns field-level validation errors 235ms
- ✓ tests/crm.test.ts > leads: create, validate, deduplicate > requires email or phone 242ms
- ✓ tests/crm.test.ts > leads: create, validate, deduplicate > rejects a duplicate email (any case) with 409 and points at the existing lead 214ms
- ✓ tests/crm.test.ts > leads: create, validate, deduplicate > two simultaneous creates with the same email: one 201, one 409 (DB unique index is the backstop) 289ms
- ✓ tests/crm.test.ts > leads: create, validate, deduplicate > cannot create a CONVERTED lead directly 282ms
- ✓ tests/crm.test.ts > leads: create, validate, deduplicate > rejects unknown fields on update (strict schemas) 228ms
- ✓ tests/crm.test.ts > leads: list, filter, sort, paginate > paginates with metadata 231ms
- ✓ tests/crm.test.ts > leads: list, filter, sort, paginate > filters by status, owner and score; searches by name 211ms
- ✓ tests/crm.test.ts > leads: list, filter, sort, paginate > sorting is whitelisted (SQL injection via sort is rejected) 216ms
- ✓ tests/crm.test.ts > leads: list, filter, sort, paginate > search text is parameterized and LIKE wildcards are literal 237ms
- ✓ tests/crm.test.ts > leads: list, filter, sort, paginate > rejects pageSize over 100 and unknown status 203ms
- ✓ tests/crm.test.ts > optimistic locking and concurrent edits > a stale version gets 409 VERSION_CONFLICT 204ms
- ✓ tests/crm.test.ts > optimistic locking and concurrent edits > two users editing the same deal at once: one wins, the other is told to reload (no lost update) 261ms
- ✓ tests/crm.test.ts > optimistic locking and concurrent edits > every successful update is audited with a field diff 202ms
- ✓ tests/crm.test.ts > lead assignment (Incident 2 prevention) > manager assigns a lead; team follows the new owner 217ms
- ✓ tests/crm.test.ts > lead assignment (Incident 2 prevention) > refuses to assign a lead to a support user 242ms
- ✓ tests/crm.test.ts > lead assignment (Incident 2 prevention) > refuses to assign a lead to a user from another org 176ms
- ✓ tests/crm.test.ts > lead assignment (Incident 2 prevention) > refuses to assign a lead to a non-existent user 254ms
- ✓ tests/crm.test.ts > lead assignment (Incident 2 prevention) > refuses to assign to a deactivated rep 210ms
- ✓ tests/crm.test.ts > lead conversion (one transaction) > creates contact + company + opportunity and marks the lead converted 272ms
- ✓ tests/crm.test.ts > lead conversion (one transaction) > reuses an existing contact with the same email instead of creating a duplicate 274ms
- ✓ tests/crm.test.ts > lead conversion (one transaction) > converting twice is rejected; two parallel converts produce exactly one contact 279ms
- ✓ tests/crm.test.ts > lead conversion (one transaction) > rolls back completely if the LAST step fails (no orphan contact or company) 232ms
- ✓ tests/crm.test.ts > lead conversion (one transaction) > unqualified leads cannot be converted 224ms
- ✓ tests/crm.test.ts > pipeline stage transitions (Kanban moves) > moving forward updates probability and appends history 248ms
- ✓ tests/crm.test.ts > pipeline stage transitions (Kanban moves) > winning sets probability 100 and closedAt; losing requires a reason 209ms
- ✓ tests/crm.test.ts > pipeline stage transitions (Kanban moves) > closing as won 198ms
- ✓ tests/crm.test.ts > pipeline stage transitions (Kanban moves) > rejects moving to the same stage and stale versions 207ms
- ✓ tests/crm.test.ts > pipeline stage transitions (Kanban moves) > board groups visible deals by stage with totals 208ms
- ✓ tests/crm.test.ts > contacts and companies: many-to-many integrity > links a contact to an extra company and switches the primary safely 209ms
- ✓ tests/crm.test.ts > contacts and companies: many-to-many integrity > rejects a duplicate link and an invalid date range 184ms
- ✓ tests/crm.test.ts > contacts and companies: many-to-many integrity > company profile lists all its contacts (Fatima advises three companies) 315ms
- ✓ tests/crm.test.ts > contacts and companies: many-to-many integrity > unlinks a company 177ms
- ✓ tests/crm.test.ts > contacts and companies: many-to-many integrity > duplicate contact email and duplicate company domain are rejected 176ms
- ✓ tests/crm.test.ts > contacts and companies: many-to-many integrity > a company with open deals cannot be deleted 158ms
- ✓ tests/crm.test.ts > contacts and companies: many-to-many integrity > creating a contact with companies in one request 192ms
- ✓ tests/crm.test.ts > dependency failures > database outage returns 503 with a safe message, and /ready reports not ready 180ms
- ✓ tests/automation.test.ts > condition evaluation > {"field":"owner_id","op":"is_empty"} -> true 139ms
- ✓ tests/automation.test.ts > condition evaluation > {"field":"owner_id","op":"is_not_empty"} -> false 142ms
- ✓ tests/automation.test.ts > condition evaluation > {"field":"source","op":"in","value":["website","lead_capture"]} -> true 159ms
- ✓ tests/automation.test.ts > condition evaluation > {"field":"source","op":"not_in","value":["website"]} -> false 113ms
- ✓ tests/automation.test.ts > condition evaluation > {"field":"amount","op":"gte","value":50000} -> true 117ms
- ✓ tests/automation.test.ts > condition evaluation > {"field":"amount","op":"lt","value":50000} -> false 135ms
- ✓ tests/automation.test.ts > condition evaluation > {"field":"stage_name","op":"eq","value":"Negotiation"} -> true 133ms
- ✓ tests/automation.test.ts > condition evaluation > {"field":"stageName","op":"neq","value":"Negotiation"} -> false 162ms
- ✓ tests/automation.test.ts > condition evaluation > {"field":"job_title","op":"contains","value":"sales"} -> true 187ms
- ✓ tests/automation.test.ts > condition evaluation > {"field":"missing_field","op":"gt","value":1} -> false 171ms
- ✓ tests/automation.test.ts > seeded workflow: route unassigned web leads > assigns the lead and creates a follow-up task for the new owner, in one execution 404ms
- ✓ tests/automation.test.ts > seeded workflow: route unassigned web leads > does not run when conditions are false (lead already has an owner, or wrong source) 329ms
- ✓ tests/automation.test.ts > idempotency and concurrency > running the same execution twice applies its actions once 252ms
- ✓ tests/automation.test.ts > idempotency and concurrency > two workers dispatching at the same time never double-plan an event (SKIP LOCKED + unique key) 386ms
- ✓ tests/automation.test.ts > delayed actions and email sandbox > big deal entering Negotiation: email now (sandbox), follow-up task 48 h later 375ms
- ✓ tests/automation.test.ts > delayed actions and email sandbox > smaller deals do not trigger the alert (value threshold) 261ms
- ✓ tests/automation.test.ts > delayed actions and email sandbox > respects email consent: no message to a lead who opted out 339ms
- ✓ tests/automation.test.ts > retries, failures and manual retry > transient failures retry with backoff, and a failed attempt leaves no partial changes 328ms
- ✓ tests/automation.test.ts > retries, failures and manual retry > backoff grows: next attempt is scheduled base × 4^n later 238ms
- ✓ tests/automation.test.ts > retries, failures and manual retry > after max attempts the execution is DEAD; manual retry via the API brings it back 482ms
- ✓ tests/automation.test.ts > retries, failures and manual retry > problems a retry cannot fix go straight to DEAD (no pointless retries) 196ms
- ✓ tests/automation.test.ts > loop prevention and execution limits > two workflows that keep re-triggering each other stop at the depth limit 343ms
- ✓ tests/automation.test.ts > loop prevention and execution limits > a workflow runs at most maxExecutionsPerRecord times for the same record 322ms
- ✓ tests/automation.test.ts > loop prevention and execution limits > an inactive workflow does nothing 263ms
- ✓ tests/automation.test.ts > task overdue trigger > scan marks overdue tasks once and the TASK_OVERDUE workflow emails the assignee 213ms
- ✓ tests/automation.test.ts > workflows API validation and permissions > rejects {"name":"x","trigger":"TASK_OVERDUE","actions":[{"type":"assign_owner","userId":"10000000-0000-4000-8000-000000000003"}]} 207ms
- ✓ tests/automation.test.ts > workflows API validation and permissions > rejects {"name":"x","trigger":"LEAD_CREATED","actions":[{"type":"assign_owner","userId":"20000000-0000-4000-8000-000000000002"}]} 218ms
- ✓ tests/automation.test.ts > workflows API validation and permissions > rejects {"name":"x","trigger":"LEAD_CREATED","actions":[{"type":"assign_owner","userId":"10000000-0000-4000-8000-000000000007"}]} 230ms
- ✓ tests/automation.test.ts > workflows API validation and permissions > rejects {"name":"x","trigger":"LEAD_CREATED","conditions":[{"field":"amount","op":"gte","value":"lots"}],"actions":[{"type":"create_task","title":"t"}]} 197ms
- ✓ tests/automation.test.ts > workflows API validation and permissions > rejects {"name":"x","trigger":"LEAD_CREATED","actions":[]} 215ms
- ✓ tests/automation.test.ts > workflows API validation and permissions > rejects {"name":"x","trigger":"SOMETHING_ELSE","actions":[{"type":"create_task","title":"t"}]} 223ms
- ✓ tests/automation.test.ts > workflows API validation and permissions > marketing can read workflows but not change them; reps cannot read them 281ms
- ✓ tests/automation.test.ts > workflows API validation and permissions > deleting a workflow with history only deactivates it (history is kept) 273ms
- ✓ tests/automation.test.ts > workflows API validation and permissions > execution detail shows trigger, depth and result 300ms
- ✓ tests/auth.test.ts > probes and error format > health and readiness respond 162ms
- ✓ tests/auth.test.ts > probes and error format > unknown route returns JSON 404 with request id, no stack trace 143ms
- ✓ tests/auth.test.ts > probes and error format > malformed JSON is a 400, not a 500 149ms
- ✓ tests/auth.test.ts > probes and error format > echoes a safe x-request-id and replaces an unsafe one 143ms
- ✓ tests/auth.test.ts > probes and error format > sets security headers and hides the framework 142ms
- ✓ tests/auth.test.ts > probes and error format > CORS allows the web origin only 150ms
- ✓ tests/auth.test.ts > probes and error format > metrics endpoint exposes request counters 150ms
- ✓ tests/auth.test.ts > login > returns an access token, user info and an httpOnly SameSite=Strict refresh cookie 238ms
- ✓ tests/auth.test.ts > login > is case-insensitive on email 182ms
- ✓ tests/auth.test.ts > login > gives the same answer for wrong password and unknown email 230ms
- ✓ tests/auth.test.ts > login > validates the body 134ms
- ✓ tests/auth.test.ts > login > locks the account after repeated failures, even for the right password 399ms
- ✓ tests/auth.test.ts > login > records failed logins in the audit log 188ms
- ✓ tests/auth.test.ts > login > rejects a deactivated user 175ms
- ✓ tests/auth.test.ts > access tokens > /me returns role, teams and permissions 197ms
- ✓ tests/auth.test.ts > access tokens > rejects missing, tampered, wrong-algorithm and expired tokens 219ms
- ✓ tests/auth.test.ts > access tokens > an existing token stops working the moment the user is deactivated 246ms
- ✓ tests/auth.test.ts > refresh token rotation and revocation > rotates: each refresh returns a new access token and a new refresh cookie 233ms
- ✓ tests/auth.test.ts > refresh token rotation and revocation > detects reuse of a rotated token and revokes the whole session family 224ms
- ✓ tests/auth.test.ts > refresh token rotation and revocation > two parallel refreshes with the same token: exactly one succeeds 266ms
- ✓ tests/auth.test.ts > refresh token rotation and revocation > requires the CSRF header 278ms
- ✓ tests/auth.test.ts > refresh token rotation and revocation > stores only a hash of the refresh token 194ms
- ✓ tests/auth.test.ts > refresh token rotation and revocation > rejects expired refresh tokens 248ms
- ✓ tests/auth.test.ts > refresh token rotation and revocation > logout revokes the session; logout is idempotent 237ms
- ✓ tests/auth.test.ts > refresh token rotation and revocation > logout-all revokes every session of the user 365ms
- ✓ tests/auth.test.ts > change password > rejects a weak password with the policy problems 231ms
- ✓ tests/auth.test.ts > change password > rejects a wrong current password 256ms
- ✓ tests/auth.test.ts > change password > changes the password and logs out other sessions 468ms
- ✓ tests/auth.test.ts > password policy > Abcdefgh1! 151ms
- ✓ tests/auth.test.ts > password policy > short1!A 147ms
- ✓ tests/auth.test.ts > password policy > alllowercase1! 199ms
- ✓ tests/auth.test.ts > password policy > NoDigitsHere! 147ms
- ✓ tests/auth.test.ts > password policy > NoSymbols123 140ms
- ✓ tests/auth.test.ts > password policy > Password123! 198ms
- ✓ tests/auth.test.ts > password policy > rejects passwords containing the email name 162ms
- ✓ tests/imports.test.ts > imports against the real Python service > upload analyzes the file and stores a preview that matches the documented sample 313ms
- ✓ tests/imports.test.ts > imports against the real Python service > Incident 1: uploading the same file again returns the same job instead of a second import 234ms
- ✓ tests/imports.test.ts > imports against the real Python service > commit imports only VALID rows, as unassigned leads for marketing, with scores and LEAD_CREATED events 218ms
- ✓ tests/imports.test.ts > imports against the real Python service > commit is idempotent: committing again (e.g. a client retry) does not import twice 276ms
- ✓ tests/imports.test.ts > imports against the real Python service > a lead created between preview and commit is skipped, not duplicated 339ms
- ✓ tests/imports.test.ts > imports against the real Python service > reps' imports are owned by the rep 315ms
- ✓ tests/imports.test.ts > imports against the real Python service > invalid-row report downloads as CSV with formula injection neutralized 204ms
- ✓ tests/imports.test.ts > imports against the real Python service > CSV structure errors come back as 400 with the service's message 179ms
- ✓ tests/imports.test.ts > imports against the real Python service > a mapping without first/last name is rejected by the API before calling the service 211ms
- ✓ tests/imports.test.ts > imports against the real Python service > history lists own imports only (admin sees all) 323ms
- ✓ tests/imports.test.ts > imports when the intelligence service misbehaves > retries 503s and succeeds when the service recovers 271ms
- ✓ tests/imports.test.ts > imports when the intelligence service misbehaves > times out a hanging service, retries, then returns 503 without creating a job 1159ms
- ✓ tests/imports.test.ts > imports when the intelligence service misbehaves > does not retry a plain 500 (not a transient error) 219ms
- ✓ tests/imports.test.ts > imports when the intelligence service misbehaves > sends the internal token and request id 200ms
- ✓ tests/imports.test.ts > imports when the intelligence service misbehaves > rejects non-CSV names and files over 5 MB before calling the service 265ms
- ✓ tests/imports.test.ts > imports when the intelligence service misbehaves > other users cannot see or commit someone else's import 297ms
- ✓ tests/activities-tasks.test.ts > activities and timeline > logs a call on a contact and it appears first on that contact's timeline 263ms
- ✓ tests/activities-tasks.test.ts > activities and timeline > must be attached to at least one record, and only to records you can see 243ms
- ✓ tests/activities-tasks.test.ts > activities and timeline > activities on records you cannot see are hidden from you 285ms
- ✓ tests/activities-tasks.test.ts > activities and timeline > support can log a note on a contact (activity:write) but cannot edit a rep's activity 286ms
- ✓ tests/activities-tasks.test.ts > activities and timeline > creating an activity emits an ACTIVITY_CREATED event in the same transaction 222ms
- ✓ tests/activities-tasks.test.ts > activities and timeline > validates type and duration 157ms
- ✓ tests/activities-tasks.test.ts > tasks > rep creates a task for herself linked to her deal; completing it sets completedAt; reopening clears it 201ms
- ✓ tests/activities-tasks.test.ts > tasks > assignment rules: reps only to themselves, managers to their team, never across teams 309ms
- ✓ tests/activities-tasks.test.ts > tasks > overdue filter and isOverdue flag 173ms
- ✓ tests/activities-tasks.test.ts > tasks > visibility: rep sees own tasks; manager sees the team's; rep3 sees none of East's 285ms
- ✓ tests/activities-tasks.test.ts > tasks > reminders endpoint returns tasks whose remindAt has passed 196ms
- ✓ tests/activities-tasks.test.ts > tasks > rejects a reminder after the due date and links to invisible records 163ms
- ✓ tests/activities-tasks.test.ts > tasks > marketing has no task permission 151ms
- ✓ tests/activities-tasks.test.ts > domain events (transactional outbox) > lead create and status change emit events 218ms
- ✓ tests/activities-tasks.test.ts > domain events (transactional outbox) > stage change emits an event with from/to stage names 210ms
- ✓ tests/activities-tasks.test.ts > domain events (transactional outbox) > a rejected change leaves no event behind 198ms
- ✓ tests/worker.test.ts > automation worker (BullMQ + Redis) > a web lead created through the API is routed and gets a task — without anyone calling the engine 226ms
- ✓ tests/worker.test.ts > automation worker (BullMQ + Redis) > a failing action is retried by the worker with backoff until it succeeds 521ms
- ✓ tests/worker.test.ts > automation worker (BullMQ + Redis) > manual retry through the API is picked up by the worker's sweep 778ms
- ✓ tests/access-control.test.ts > organization boundary (multi-tenancy) > never lists another organization's records, even for admins 158ms
- ✓ tests/access-control.test.ts > organization boundary (multi-tenancy) > GET/PATCH/DELETE another org's leads returns 404 (existence not revealed) 28ms
- ✓ tests/access-control.test.ts > organization boundary (multi-tenancy) > GET/PATCH/DELETE another org's contacts returns 404 (existence not revealed) 27ms
- ✓ tests/access-control.test.ts > organization boundary (multi-tenancy) > GET/PATCH/DELETE another org's companies returns 404 (existence not revealed) 21ms
- ✓ tests/access-control.test.ts > organization boundary (multi-tenancy) > GET/PATCH/DELETE another org's opportunities returns 404 (existence not revealed) 22ms
- ✓ tests/access-control.test.ts > organization boundary (multi-tenancy) > cannot attach another org's company to own records 9ms
- ✓ tests/access-control.test.ts > organization boundary (multi-tenancy) > cannot move a deal into another org's pipeline stage 25ms
- ✓ tests/access-control.test.ts > organization boundary (multi-tenancy) > the Globex user sees only Globex data 70ms
- ✓ tests/access-control.test.ts > sales rep visibility: own + shared + deal team > rep1 sees own leads plus the West lead shared with her, not other reps' leads 70ms
- ✓ tests/access-control.test.ts > sales rep visibility: own + shared + deal team > a READ share allows viewing but not editing 19ms
+ ✓ tests/integrations.test.ts > signature verification (unit) > accepts a valid signature and rejects tampering, wrong secret, replays and junk 174ms
+ ✓ tests/integrations.test.ts > signature verification (unit) > each organization has a different derived secret 115ms
+ ✓ tests/integrations.test.ts > telephony webhook (call.completed) > logs the call on the contact with that phone number and triggers automation 179ms
+ ✓ tests/integrations.test.ts > telephony webhook (call.completed) > duplicate delivery of the same event is acknowledged but processed only once 161ms
+ ✓ tests/integrations.test.ts > telephony webhook (call.completed) > rejects bad signatures with 401 and stores nothing (event ids cannot be pre-claimed) 195ms
+ ✓ tests/integrations.test.ts > telephony webhook (call.completed) > a sender with another tenant's secret cannot post into this tenant 155ms
+ ✓ tests/integrations.test.ts > telephony webhook (call.completed) > unknown org or provider is 404; invalid payload is 400 and is NOT marked processed (provider can resend) 161ms
+ ✓ tests/integrations.test.ts > telephony webhook (call.completed) > matches a lead when no contact has the number; reports unmatched numbers without failing 206ms
+ ✓ tests/integrations.test.ts > telephony webhook (call.completed) > unsupported event types are stored and acknowledged 208ms
+ ✓ tests/integrations.test.ts > telephony webhook (call.completed) > a disconnected webhook integration refuses events 249ms
+ ✓ tests/integrations.test.ts > website lead capture > creates an unassigned lead with consent; the routing workflow assigns it 224ms
+ ✓ tests/integrations.test.ts > website lead capture > the same submission retried creates one lead 181ms
+ ✓ tests/integrations.test.ts > website lead capture > an existing email gets a note (not a duplicate lead) and the same public answer 186ms
+ ✓ tests/integrations.test.ts > website lead capture > validates the form and requires a signature 184ms
+ ✓ tests/integrations.test.ts > email sandbox > sends (records) an email to a contact, logs an EMAIL activity and an integration log 251ms
+ ✓ tests/integrations.test.ts > email sandbox > refuses to email a contact who opted out (consent) 198ms
+ ✓ tests/integrations.test.ts > email sandbox > Idempotency-Key: a retried request sends once 225ms
+ ✓ tests/integrations.test.ts > email sandbox > retries transient provider errors, then succeeds; each attempt is logged 862ms
+ ✓ tests/integrations.test.ts > email sandbox > does not retry permanent errors; returns 503 and records nothing 336ms
+ ✓ tests/integrations.test.ts > email sandbox > times out a hanging provider 15926ms
+ ✓ tests/integrations.test.ts > email sandbox > cannot email records you cannot see; disconnected integration refuses 321ms
+ ✓ tests/integrations.test.ts > calendar sandbox and telephony mock > creates a calendar event with attendees and a MEETING activity 220ms
+ ✓ tests/integrations.test.ts > calendar sandbox and telephony mock > validates times 194ms
+ ✓ tests/integrations.test.ts > calendar sandbox and telephony mock > mock dial needs a valid number and phone consent 209ms
+ ✓ tests/integrations.test.ts > consent records > latest record wins and history is kept 210ms
+ ✓ tests/integrations.test.ts > integration admin endpoints > only admins toggle integrations, view logs or read the webhook secret (audited) 247ms
+ ✓ tests/crm.test.ts > leads: create, validate, deduplicate > creates a lead owned by the rep, normalizing email and phone for dedup 231ms
+ ✓ tests/crm.test.ts > leads: create, validate, deduplicate > returns field-level validation errors 193ms
+ ✓ tests/crm.test.ts > leads: create, validate, deduplicate > requires email or phone 181ms
+ ✓ tests/crm.test.ts > leads: create, validate, deduplicate > rejects a duplicate email (any case) with 409 and points at the existing lead 207ms
+ ✓ tests/crm.test.ts > leads: create, validate, deduplicate > two simultaneous creates with the same email: one 201, one 409 (DB unique index is the backstop) 222ms
+ ✓ tests/crm.test.ts > leads: create, validate, deduplicate > cannot create a CONVERTED lead directly 170ms
+ ✓ tests/crm.test.ts > leads: create, validate, deduplicate > rejects unknown fields on update (strict schemas) 180ms
+ ✓ tests/crm.test.ts > leads: list, filter, sort, paginate > paginates with metadata 198ms
+ ✓ tests/crm.test.ts > leads: list, filter, sort, paginate > filters by status, owner and score; searches by name 202ms
+ ✓ tests/crm.test.ts > leads: list, filter, sort, paginate > sorting is whitelisted (SQL injection via sort is rejected) 179ms
+ ✓ tests/crm.test.ts > leads: list, filter, sort, paginate > search text is parameterized and LIKE wildcards are literal 201ms
+ ✓ tests/crm.test.ts > leads: list, filter, sort, paginate > rejects pageSize over 100 and unknown status 170ms
+ ✓ tests/crm.test.ts > optimistic locking and concurrent edits > a stale version gets 409 VERSION_CONFLICT 196ms
+ ✓ tests/crm.test.ts > optimistic locking and concurrent edits > two users editing the same deal at once: one wins, the other is told to reload (no lost update) 241ms
+ ✓ tests/crm.test.ts > optimistic locking and concurrent edits > every successful update is audited with a field diff 179ms
+ ✓ tests/crm.test.ts > lead assignment (Incident 2 prevention) > manager assigns a lead; team follows the new owner 173ms
+ ✓ tests/crm.test.ts > lead assignment (Incident 2 prevention) > refuses to assign a lead to a support user 174ms
+ ✓ tests/crm.test.ts > lead assignment (Incident 2 prevention) > refuses to assign a lead to a user from another org 164ms
+ ✓ tests/crm.test.ts > lead assignment (Incident 2 prevention) > refuses to assign a lead to a non-existent user 146ms
+ ✓ tests/crm.test.ts > lead assignment (Incident 2 prevention) > refuses to assign to a deactivated rep 148ms
+ ✓ tests/crm.test.ts > lead conversion (one transaction) > creates contact + company + opportunity and marks the lead converted 239ms
+ ✓ tests/crm.test.ts > lead conversion (one transaction) > reuses an existing contact with the same email instead of creating a duplicate 225ms
+ ✓ tests/crm.test.ts > lead conversion (one transaction) > converting twice is rejected; two parallel converts produce exactly one contact 171ms
+ ✓ tests/crm.test.ts > lead conversion (one transaction) > rolls back completely if the LAST step fails (no orphan contact or company) 180ms
+ ✓ tests/crm.test.ts > lead conversion (one transaction) > unqualified leads cannot be converted 149ms
+ ✓ tests/crm.test.ts > pipeline stage transitions (Kanban moves) > moving forward updates probability and appends history 188ms
+ ✓ tests/crm.test.ts > pipeline stage transitions (Kanban moves) > winning sets probability 100 and closedAt; losing requires a reason 189ms
+ ✓ tests/crm.test.ts > pipeline stage transitions (Kanban moves) > closing as won 178ms
+ ✓ tests/crm.test.ts > pipeline stage transitions (Kanban moves) > rejects moving to the same stage and stale versions 165ms
+ ✓ tests/crm.test.ts > pipeline stage transitions (Kanban moves) > board groups visible deals by stage with totals 168ms
+ ✓ tests/crm.test.ts > contacts and companies: many-to-many integrity > links a contact to an extra company and switches the primary safely 179ms
+ ✓ tests/crm.test.ts > contacts and companies: many-to-many integrity > rejects a duplicate link and an invalid date range 198ms
+ ✓ tests/crm.test.ts > contacts and companies: many-to-many integrity > company profile lists all its contacts (Fatima advises three companies) 186ms
+ ✓ tests/crm.test.ts > contacts and companies: many-to-many integrity > unlinks a company 164ms
+ ✓ tests/crm.test.ts > contacts and companies: many-to-many integrity > duplicate contact email and duplicate company domain are rejected 193ms
+ ✓ tests/crm.test.ts > contacts and companies: many-to-many integrity > a company with open deals cannot be deleted 200ms
+ ✓ tests/crm.test.ts > contacts and companies: many-to-many integrity > creating a contact with companies in one request 229ms
+ ✓ tests/crm.test.ts > dependency failures > database outage returns 503 with a safe message, and /ready reports not ready 156ms
+ ✓ tests/automation.test.ts > condition evaluation > {"field":"owner_id","op":"is_empty"} -> true 153ms
+ ✓ tests/automation.test.ts > condition evaluation > {"field":"owner_id","op":"is_not_empty"} -> false 118ms
+ ✓ tests/automation.test.ts > condition evaluation > {"field":"source","op":"in","value":["website","lead_capture"]} -> true 98ms
+ ✓ tests/automation.test.ts > condition evaluation > {"field":"source","op":"not_in","value":["website"]} -> false 95ms
+ ✓ tests/automation.test.ts > condition evaluation > {"field":"amount","op":"gte","value":50000} -> true 101ms
+ ✓ tests/automation.test.ts > condition evaluation > {"field":"amount","op":"lt","value":50000} -> false 121ms
+ ✓ tests/automation.test.ts > condition evaluation > {"field":"stage_name","op":"eq","value":"Negotiation"} -> true 109ms
+ ✓ tests/automation.test.ts > condition evaluation > {"field":"stageName","op":"neq","value":"Negotiation"} -> false 137ms
+ ✓ tests/automation.test.ts > condition evaluation > {"field":"job_title","op":"contains","value":"sales"} -> true 151ms
+ ✓ tests/automation.test.ts > condition evaluation > {"field":"missing_field","op":"gt","value":1} -> false 103ms
+ ✓ tests/automation.test.ts > seeded workflow: route unassigned web leads > assigns the lead and creates a follow-up task for the new owner, in one execution 283ms
+ ✓ tests/automation.test.ts > seeded workflow: route unassigned web leads > does not run when conditions are false (lead already has an owner, or wrong source) 225ms
+ ✓ tests/automation.test.ts > idempotency and concurrency > running the same execution twice applies its actions once 188ms
+ ✓ tests/automation.test.ts > idempotency and concurrency > two workers dispatching at the same time never double-plan an event (SKIP LOCKED + unique key) 246ms
+ ✓ tests/automation.test.ts > delayed actions and email sandbox > big deal entering Negotiation: email now (sandbox), follow-up task 48 h later 273ms
+ ✓ tests/automation.test.ts > delayed actions and email sandbox > smaller deals do not trigger the alert (value threshold) 203ms
+ ✓ tests/automation.test.ts > delayed actions and email sandbox > respects email consent: no message to a lead who opted out 239ms
+ ✓ tests/automation.test.ts > retries, failures and manual retry > transient failures retry with backoff, and a failed attempt leaves no partial changes 224ms
+ ✓ tests/automation.test.ts > retries, failures and manual retry > backoff grows: next attempt is scheduled base × 4^n later 167ms
+ ✓ tests/automation.test.ts > retries, failures and manual retry > after max attempts the execution is DEAD; manual retry via the API brings it back 377ms
+ ✓ tests/automation.test.ts > retries, failures and manual retry > problems a retry cannot fix go straight to DEAD (no pointless retries) 180ms
+ ✓ tests/automation.test.ts > loop prevention and execution limits > two workflows that keep re-triggering each other stop at the depth limit 287ms
+ ✓ tests/automation.test.ts > loop prevention and execution limits > a workflow runs at most maxExecutionsPerRecord times for the same record 384ms
+ ✓ tests/automation.test.ts > loop prevention and execution limits > an inactive workflow does nothing 276ms
+ ✓ tests/automation.test.ts > task overdue trigger > scan marks overdue tasks once and the TASK_OVERDUE workflow emails the assignee 170ms
+ ✓ tests/automation.test.ts > workflows API validation and permissions > rejects {"name":"x","trigger":"TASK_OVERDUE","actions":[{"type":"assign_owner","userId":"10000000-0000-4000-8000-000000000003"}]} 141ms
+ ✓ tests/automation.test.ts > workflows API validation and permissions > rejects {"name":"x","trigger":"LEAD_CREATED","actions":[{"type":"assign_owner","userId":"20000000-0000-4000-8000-000000000002"}]} 173ms
+ ✓ tests/automation.test.ts > workflows API validation and permissions > rejects {"name":"x","trigger":"LEAD_CREATED","actions":[{"type":"assign_owner","userId":"10000000-0000-4000-8000-000000000007"}]} 159ms
+ ✓ tests/automation.test.ts > workflows API validation and permissions > rejects {"name":"x","trigger":"LEAD_CREATED","conditions":[{"field":"amount","op":"gte","value":"lots"}],"actions":[{"type":"create_task","title":"t"}]} 185ms
+ ✓ tests/automation.test.ts > workflows API validation and permissions > rejects {"name":"x","trigger":"LEAD_CREATED","actions":[]} 161ms
+ ✓ tests/automation.test.ts > workflows API validation and permissions > rejects {"name":"x","trigger":"SOMETHING_ELSE","actions":[{"type":"create_task","title":"t"}]} 156ms
+ ✓ tests/automation.test.ts > workflows API validation and permissions > marketing can read workflows but not change them; reps cannot read them 210ms
+ ✓ tests/automation.test.ts > workflows API validation and permissions > deleting a workflow with history only deactivates it (history is kept) 253ms
+ ✓ tests/automation.test.ts > workflows API validation and permissions > execution detail shows trigger, depth and result 280ms
+ ✓ tests/auth.test.ts > probes and error format > health and readiness respond 149ms
+ ✓ tests/auth.test.ts > probes and error format > unknown route returns JSON 404 with request id, no stack trace 103ms
+ ✓ tests/auth.test.ts > probes and error format > malformed JSON is a 400, not a 500 112ms
+ ✓ tests/auth.test.ts > probes and error format > echoes a safe x-request-id and replaces an unsafe one 89ms
+ ✓ tests/auth.test.ts > probes and error format > sets security headers and hides the framework 90ms
+ ✓ tests/auth.test.ts > probes and error format > CORS allows the web origin only 120ms
+ ✓ tests/auth.test.ts > probes and error format > metrics endpoint exposes request counters 110ms
+ ✓ tests/auth.test.ts > login > returns an access token, user info and an httpOnly SameSite=Strict refresh cookie 166ms
+ ✓ tests/auth.test.ts > login > is case-insensitive on email 164ms
+ ✓ tests/auth.test.ts > login > gives the same answer for wrong password and unknown email 193ms
+ ✓ tests/auth.test.ts > login > validates the body 113ms
+ ✓ tests/auth.test.ts > login > locks the account after repeated failures, even for the right password 348ms
+ ✓ tests/auth.test.ts > login > records failed logins in the audit log 162ms
+ ✓ tests/auth.test.ts > login > rejects a deactivated user 162ms
+ ✓ tests/auth.test.ts > access tokens > /me returns role, teams and permissions 161ms
+ ✓ tests/auth.test.ts > access tokens > rejects missing, tampered, wrong-algorithm and expired tokens 161ms
+ ✓ tests/auth.test.ts > access tokens > an existing token stops working the moment the user is deactivated 151ms
+ ✓ tests/auth.test.ts > refresh token rotation and revocation > rotates: each refresh returns a new access token and a new refresh cookie 203ms
+ ✓ tests/auth.test.ts > refresh token rotation and revocation > detects reuse of a rotated token and revokes the whole session family 172ms
+ ✓ tests/auth.test.ts > refresh token rotation and revocation > two parallel refreshes with the same token: exactly one succeeds 194ms
+ ✓ tests/auth.test.ts > refresh token rotation and revocation > requires the CSRF header 149ms
+ ✓ tests/auth.test.ts > refresh token rotation and revocation > stores only a hash of the refresh token 168ms
+ ✓ tests/auth.test.ts > refresh token rotation and revocation > rejects expired refresh tokens 162ms
+ ✓ tests/auth.test.ts > refresh token rotation and revocation > logout revokes the session; logout is idempotent 176ms
+ ✓ tests/auth.test.ts > refresh token rotation and revocation > logout-all revokes every session of the user 288ms
+ ✓ tests/auth.test.ts > change password > rejects a weak password with the policy problems 224ms
+ ✓ tests/auth.test.ts > change password > rejects a wrong current password 192ms
+ ✓ tests/auth.test.ts > change password > changes the password and logs out other sessions 394ms
+ ✓ tests/auth.test.ts > password policy > Abcdefgh1! 138ms
+ ✓ tests/auth.test.ts > password policy > short1!A 95ms
+ ✓ tests/auth.test.ts > password policy > alllowercase1! 96ms
+ ✓ tests/auth.test.ts > password policy > NoDigitsHere! 109ms
+ ✓ tests/auth.test.ts > password policy > NoSymbols123 132ms
+ ✓ tests/auth.test.ts > password policy > Password123! 115ms
+ ✓ tests/auth.test.ts > password policy > rejects passwords containing the email name 106ms
+ ✓ tests/imports.test.ts > imports against the real Python service > upload analyzes the file and stores a preview that matches the documented sample 289ms
+ ✓ tests/imports.test.ts > imports against the real Python service > Incident 1: uploading the same file again returns the same job instead of a second import 202ms
+ ✓ tests/imports.test.ts > imports against the real Python service > commit imports only VALID rows, as unassigned leads for marketing, with scores and LEAD_CREATED events 221ms
+ ✓ tests/imports.test.ts > imports against the real Python service > commit is idempotent: committing again (e.g. a client retry) does not import twice 205ms
+ ✓ tests/imports.test.ts > imports against the real Python service > a lead created between preview and commit is skipped, not duplicated 238ms
+ ✓ tests/imports.test.ts > imports against the real Python service > reps' imports are owned by the rep 238ms
+ ✓ tests/imports.test.ts > imports against the real Python service > invalid-row report downloads as CSV with formula injection neutralized 172ms
+ ✓ tests/imports.test.ts > imports against the real Python service > CSV structure errors come back as 400 with the service's message 190ms
+ ✓ tests/imports.test.ts > imports against the real Python service > a mapping without first/last name is rejected by the API before calling the service 161ms
+ ✓ tests/imports.test.ts > imports against the real Python service > history lists own imports only (admin sees all) 308ms
+ ✓ tests/imports.test.ts > imports when the intelligence service misbehaves > retries 503s and succeeds when the service recovers 276ms
+ ✓ tests/imports.test.ts > imports when the intelligence service misbehaves > times out a hanging service, retries, then returns 503 without creating a job 1082ms
+ ✓ tests/imports.test.ts > imports when the intelligence service misbehaves > does not retry a plain 500 (not a transient error) 193ms
+ ✓ tests/imports.test.ts > imports when the intelligence service misbehaves > sends the internal token and request id 163ms
+ ✓ tests/imports.test.ts > imports when the intelligence service misbehaves > rejects non-CSV names and files over 5 MB before calling the service 230ms
+ ✓ tests/imports.test.ts > imports when the intelligence service misbehaves > other users cannot see or commit someone else's import 325ms
+ ✓ tests/activities-tasks.test.ts > activities and timeline > logs a call on a contact and it appears first on that contact's timeline 243ms
+ ✓ tests/activities-tasks.test.ts > activities and timeline > must be attached to at least one record, and only to records you can see 177ms
+ ✓ tests/activities-tasks.test.ts > activities and timeline > activities on records you cannot see are hidden from you 251ms
+ ✓ tests/activities-tasks.test.ts > activities and timeline > support can log a note on a contact (activity:write) but cannot edit a rep's activity 254ms
+ ✓ tests/activities-tasks.test.ts > activities and timeline > creating an activity emits an ACTIVITY_CREATED event in the same transaction 193ms
+ ✓ tests/activities-tasks.test.ts > activities and timeline > validates type and duration 171ms
+ ✓ tests/activities-tasks.test.ts > tasks > rep creates a task for herself linked to her deal; completing it sets completedAt; reopening clears it 197ms
+ ✓ tests/activities-tasks.test.ts > tasks > assignment rules: reps only to themselves, managers to their team, never across teams 263ms
+ ✓ tests/activities-tasks.test.ts > tasks > overdue filter and isOverdue flag 169ms
+ ✓ tests/activities-tasks.test.ts > tasks > visibility: rep sees own tasks; manager sees the team's; rep3 sees none of East's 304ms
+ ✓ tests/activities-tasks.test.ts > tasks > reminders endpoint returns tasks whose remindAt has passed 188ms
+ ✓ tests/activities-tasks.test.ts > tasks > rejects a reminder after the due date and links to invisible records 174ms
+ ✓ tests/activities-tasks.test.ts > tasks > marketing has no task permission 146ms
+ ✓ tests/activities-tasks.test.ts > domain events (transactional outbox) > lead create and status change emit events 171ms
+ ✓ tests/activities-tasks.test.ts > domain events (transactional outbox) > stage change emits an event with from/to stage names 156ms
+ ✓ tests/activities-tasks.test.ts > domain events (transactional outbox) > a rejected change leaves no event behind 168ms
+ ✓ tests/record-extras.test.ts > custom fields > seeded values appear on record detail responses 284ms
+ ✓ tests/record-extras.test.ts > custom fields > admin defines typed fields; values are validated against the type 273ms
+ ✓ tests/record-extras.test.ts > custom fields > SELECT values must be one of the options; null clears a value 200ms
+ ✓ tests/record-extras.test.ts > custom fields > required fields cannot be cleared; definitions are validated; keys are unique 272ms
+ ✓ tests/record-extras.test.ts > custom fields > only admins define fields; only editors set values; invisible records are 404 282ms
+ ✓ tests/record-extras.test.ts > custom fields > deleting a definition removes its values 193ms
+ ✓ tests/record-extras.test.ts > record sharing > an owner shares a lead with a colleague, who can then see it; revoking removes access 271ms
+ ✓ tests/record-extras.test.ts > record sharing > sharing with a team gives every member access 229ms
+ ✓ tests/record-extras.test.ts > record sharing > refuses: non-owners sharing, cross-org targets, sharing with the owner, marketing/support 270ms
+ ✓ tests/record-extras.test.ts > audit log viewer > admins can filter the trail; viewing it is itself audited; others are refused 322ms
+ ✓ tests/analytics.test.ts > dashboard and analytics (real intelligence service) > admin dashboard: KPIs from the database, forecast from the intelligence service 258ms
+ ✓ tests/analytics.test.ts > dashboard and analytics (real intelligence service) > a rep's dashboard only counts deals the rep can see 84ms
+ ✓ tests/analytics.test.ts > dashboard and analytics (real intelligence service) > support and marketing see only the sections their role allows 124ms
+ ✓ tests/analytics.test.ts > dashboard and analytics (real intelligence service) > sales analytics for a manager are scoped to the manager's teams 69ms
+ ✓ tests/analytics.test.ts > dashboard and analytics (real intelligence service) > reps have no analytics permission; periods are validated 18ms
+ ✓ tests/analytics.test.ts > dashboard when the intelligence service is down > still loads quickly; forecast says unavailable instead of inventing numbers 227ms
+ ✓ tests/analytics.test.ts > dashboard when the intelligence service is down > the analytics page itself returns 503 1515ms
+ ✓ tests/worker.test.ts > automation worker (BullMQ + Redis) > a web lead created through the API is routed and gets a task — without anyone calling the engine 228ms
+ ✓ tests/worker.test.ts > automation worker (BullMQ + Redis) > a failing action is retried by the worker with backoff until it succeeds 622ms
+ ✓ tests/worker.test.ts > automation worker (BullMQ + Redis) > manual retry through the API is picked up by the worker's sweep 691ms
+ ✓ tests/access-control.test.ts > organization boundary (multi-tenancy) > never lists another organization's records, even for admins 144ms
+ ✓ tests/access-control.test.ts > organization boundary (multi-tenancy) > GET/PATCH/DELETE another org's leads returns 404 (existence not revealed) 22ms
+ ✓ tests/access-control.test.ts > organization boundary (multi-tenancy) > GET/PATCH/DELETE another org's contacts returns 404 (existence not revealed) 18ms
+ ✓ tests/access-control.test.ts > organization boundary (multi-tenancy) > GET/PATCH/DELETE another org's companies returns 404 (existence not revealed) 18ms
+ ✓ tests/access-control.test.ts > organization boundary (multi-tenancy) > GET/PATCH/DELETE another org's opportunities returns 404 (existence not revealed) 18ms
+ ✓ tests/access-control.test.ts > organization boundary (multi-tenancy) > cannot attach another org's company to own records 8ms
+ ✓ tests/access-control.test.ts > organization boundary (multi-tenancy) > cannot move a deal into another org's pipeline stage 26ms
+ ✓ tests/access-control.test.ts > organization boundary (multi-tenancy) > the Globex user sees only Globex data 80ms
+ ✓ tests/access-control.test.ts > sales rep visibility: own + shared + deal team > rep1 sees own leads plus the West lead shared with her, not other reps' leads 67ms
+ ✓ tests/access-control.test.ts > sales rep visibility: own + shared + deal team > a READ share allows viewing but not editing 13ms
  ✓ tests/access-control.test.ts > sales rep visibility: own + shared + deal team > direct GET of an invisible record is 404, not 403 4ms
- ✓ tests/access-control.test.ts > sales rep visibility: own + shared + deal team > collaborators see and can edit the deal; non-team reps cannot see it 138ms
- ✓ tests/access-control.test.ts > sales rep visibility: own + shared + deal team > capstone: collaborating on a deal makes its company visible to a rep from another team 22ms
- ✓ tests/access-control.test.ts > sales rep visibility: own + shared + deal team > contacts on a visible deal are visible; contact at an owned company is visible 7ms
- ✓ tests/access-control.test.ts > manager visibility: managed teams only > East manager sees East reps' deals but not West's 59ms
- ✓ tests/access-control.test.ts > manager visibility: managed teams only > West manager sees West deals, not East deals 56ms
- ✓ tests/access-control.test.ts > manager visibility: managed teams only > managers see unassigned leads (to route them); reps do not 13ms
- ✓ tests/access-control.test.ts > role permissions > support GET /leads -> 403 58ms
- ✓ tests/access-control.test.ts > role permissions > support GET /opportunities -> 403 4ms
+ ✓ tests/access-control.test.ts > sales rep visibility: own + shared + deal team > collaborators see and can edit the deal; non-team reps cannot see it 137ms
+ ✓ tests/access-control.test.ts > sales rep visibility: own + shared + deal team > capstone: collaborating on a deal makes its company visible to a rep from another team 39ms
+ ✓ tests/access-control.test.ts > sales rep visibility: own + shared + deal team > contacts on a visible deal are visible; contact at an owned company is visible 8ms
+ ✓ tests/access-control.test.ts > manager visibility: managed teams only > East manager sees East reps' deals but not West's 60ms
+ ✓ tests/access-control.test.ts > manager visibility: managed teams only > West manager sees West deals, not East deals 55ms
+ ✓ tests/access-control.test.ts > manager visibility: managed teams only > managers see unassigned leads (to route them); reps do not 18ms
+ ✓ tests/access-control.test.ts > role permissions > support GET /leads -> 403 71ms
+ ✓ tests/access-control.test.ts > role permissions > support GET /opportunities -> 403 7ms
  ✓ tests/access-control.test.ts > role permissions > support GET /contacts -> 200 5ms
- ✓ tests/access-control.test.ts > role permissions > marketing GET /opportunities -> 403 67ms
- ✓ tests/access-control.test.ts > role permissions > marketing GET /leads -> 200 6ms
- ✓ tests/access-control.test.ts > role permissions > support can read contacts but not create them 5ms
- ✓ tests/access-control.test.ts > role permissions > reps cannot delete leads or assign them 8ms
- ✓ tests/access-control.test.ts > role permissions > reps cannot reopen a won deal; managers can 30ms
- ✓ tests/access-control.test.ts > field restrictions > marketing never receives contact phone numbers (list and detail) 15ms
- ✓ tests/access-control.test.ts > field restrictions > admins do receive phone numbers 9ms
- ✓ tests/access-control.test.ts > field restrictions > support sees companies but not deal amounts on them 6ms
- ✓ tests/access-control.test.ts > field restrictions > reps can read but not write company annual revenue 24ms
- ✓ tests/access-control.test.ts > sensitive data access is audited > viewing a contact's email/phone writes a SENSITIVE_READ audit row with actor and request id 15ms
- ✓ tests/access-control.test.ts > sensitive data access is audited > marketing's audit row records only the fields actually shown 7ms
+ ✓ tests/access-control.test.ts > role permissions > marketing GET /opportunities -> 403 60ms
+ ✓ tests/access-control.test.ts > role permissions > marketing GET /leads -> 200 7ms
+ ✓ tests/access-control.test.ts > role permissions > support can read contacts but not create them 4ms
+ ✓ tests/access-control.test.ts > role permissions > reps cannot delete leads or assign them 7ms
+ ✓ tests/access-control.test.ts > role permissions > reps cannot reopen a won deal; managers can 25ms
+ ✓ tests/access-control.test.ts > field restrictions > marketing never receives contact phone numbers (list and detail) 13ms
+ ✓ tests/access-control.test.ts > field restrictions > admins do receive phone numbers 8ms
+ ✓ tests/access-control.test.ts > field restrictions > support sees companies but not deal amounts on them 7ms
+ ✓ tests/access-control.test.ts > field restrictions > reps can read but not write company annual revenue 21ms
+ ✓ tests/access-control.test.ts > sensitive data access is audited > viewing a contact's email/phone writes a SENSITIVE_READ audit row with actor and request id 14ms
+ ✓ tests/access-control.test.ts > sensitive data access is audited > marketing's audit row records only the fields actually shown 10ms
+ ✓ tests/timezone.test.ts > calendar dates are timezone-proof > tests really run in a non-UTC timezone 1ms
+ ✓ tests/timezone.test.ts > calendar dates are timezone-proof > an expected close date comes back exactly as sent 160ms
+ ✓ tests/timezone.test.ts > calendar dates are timezone-proof > rejects 2026-02-30 9ms
+ ✓ tests/timezone.test.ts > calendar dates are timezone-proof > rejects 15/12/2026 6ms
+ ✓ tests/timezone.test.ts > calendar dates are timezone-proof > rejects 2026-12-15T10:00:00Z 6ms
+ ✓ tests/timezone.test.ts > calendar dates are timezone-proof > rejects tomorrow 5ms
 
- Test Files  7 passed (7)
-      Tests  173 passed (173)
-   Start at  10:19:24
-   Duration  41.31s (transform 534ms, setup 0ms, collect 3.49s, tests 35.94s, environment 1ms, prepare 464ms)
+ Test Files  11 passed (11)
+      Tests  222 passed (222)
+   Start at  10:39:49
+   Duration  64.99s (transform 627ms, setup 0ms, collect 5.42s, tests 57.19s, environment 2ms, prepare 591ms)
 

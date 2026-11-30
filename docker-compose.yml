@@ -84,6 +84,7 @@ services:
       CORS_ORIGINS: http://localhost:${WEB_PORT:-3100}
       INTELLIGENCE_URL: http://intelligence:8000
       INTELLIGENCE_INTERNAL_TOKEN: ${INTELLIGENCE_INTERNAL_TOKEN}
+      WEBHOOK_SIGNING_SECRET: ${WEBHOOK_SIGNING_SECRET:-}
       LOG_LEVEL: info
     ports:
       - "127.0.0.1:${API_PORT:-4100}:4000"

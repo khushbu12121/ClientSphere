@@ -8,6 +8,7 @@ import { AppError, forbidden, notFound, versionConflict } from "../lib/errors.js
 import { likeEscape, pageMeta, paginationQuery, parse, parseSort, toNumber, uuidParam } from "../lib/http.js";
 import { fields, normalizeDomain } from "../lib/normalize.js";
 import { currentUser } from "../middleware/core.js";
+import { readCustomValues } from "./record-extras.js";
 
 export function toCompanyDto(u: AuthUser, row: Record<string, unknown>) {
   const { deletedAt: _d, domainNormalized: _n, ...rest } = row;
@@ -85,6 +86,7 @@ export function companiesRouter(db: Database): Router {
     res.json({
       data: {
         ...toCompanyDto(u, company),
+        customFields: await readCustomValues(db, u.organizationId, "COMPANY", company.id),
         contacts,
         opportunities: opportunities.map((o) => maskFields(u, "OPPORTUNITY", { ...o, amount: toNumber(o.amount) })),
       },
