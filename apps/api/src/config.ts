@@ -18,6 +18,7 @@ const schema = z.object({
   INTELLIGENCE_URL: z.string().url().default("http://localhost:8100"),
   INTELLIGENCE_INTERNAL_TOKEN: z.string().min(16, "INTELLIGENCE_INTERNAL_TOKEN must be at least 16 characters").optional(),
   INTELLIGENCE_TIMEOUT_MS: z.coerce.number().int().min(100).max(120_000).default(15_000),
+  WEBHOOK_SIGNING_SECRET: z.string().min(32, "WEBHOOK_SIGNING_SECRET must be at least 32 characters").optional(),
   COOKIE_SECURE: z
     .enum(["true", "false"])
     .default("false")
@@ -32,6 +33,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     const problems = parsed.error.issues.map((i) => `  - ${i.path.join(".")}: ${i.message}`).join("\n");
     throw new Error(`Invalid configuration:\n${problems}`);
   }
+  if (parsed.data.WEBHOOK_SIGNING_SECRET?.includes("replace-with")) parsed.data.WEBHOOK_SIGNING_SECRET = undefined; // placeholder = not configured
   if (parsed.data.JWT_ACCESS_SECRET.includes("replace-with")) {
     throw new Error("Invalid configuration:\n  - JWT_ACCESS_SECRET still has the placeholder value from .env.example");
   }

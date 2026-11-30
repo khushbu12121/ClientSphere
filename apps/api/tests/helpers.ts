@@ -5,6 +5,7 @@ import { createDb, type Database } from "../src/db/index.js";
 import { runSqlFile, SEED_FILE } from "../src/db/migrate.js";
 import { createLogger } from "../src/lib/logger.js";
 import type { IntelligenceClient } from "../src/integrations/intelligence.js";
+import type { ProviderAdapters } from "../src/integrations/providers.js";
 import { TEST_DATABASE_URL } from "./env.js";
 
 export const PASSWORD = "Demo@12345";
@@ -74,6 +75,7 @@ export function testConfig(overrides: Record<string, string> = {}) {
     NODE_ENV: "test",
     DATABASE_URL: TEST_DATABASE_URL,
     JWT_ACCESS_SECRET: "test-secret-test-secret-test-secret-123456",
+    WEBHOOK_SIGNING_SECRET: "test-webhook-master-secret-0123456789abcdef",
     LOG_LEVEL: "silent",
     AUTH_RATE_LIMIT_PER_15_MIN: "10000",
     RATE_LIMIT_PER_MINUTE: "100000",
@@ -82,10 +84,10 @@ export function testConfig(overrides: Record<string, string> = {}) {
 }
 
 /** One app + db per test file. Call `ctx.reseed()` in beforeEach when a file mutates data. */
-export function setupTestApp(overrides: Record<string, string> = {}, deps: { intelligence?: IntelligenceClient } = {}) {
+export function setupTestApp(overrides: Record<string, string> = {}, deps: { intelligence?: IntelligenceClient; adapters?: ProviderAdapters } = {}) {
   const config = testConfig(overrides);
   const db: Database = createDb(TEST_DATABASE_URL, 5);
-  const app = createApp({ config, db, logger: createLogger("silent"), intelligence: deps.intelligence });
+  const app = createApp({ config, db, logger: createLogger("silent"), intelligence: deps.intelligence, adapters: deps.adapters });
   const tokens = new Map<UserKey, string>();
 
   return {

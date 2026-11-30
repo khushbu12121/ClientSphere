@@ -15,6 +15,8 @@ import { authenticate, errorHandler, notFoundHandler, requestId } from "./middle
 import { Metrics } from "./lib/metrics.js";
 import { crmRouter } from "./modules/index.js";
 import { IntelligenceClient } from "./integrations/intelligence.js";
+import { sandboxAdapters, type ProviderAdapters } from "./integrations/providers.js";
+import { publicRouter } from "./modules/webhooks.js";
 
 export interface AppDeps {
   config: Config;
@@ -22,9 +24,11 @@ export interface AppDeps {
   logger: Logger;
   /** Injected in tests; built from config otherwise. */
   intelligence?: IntelligenceClient;
+  /** Provider adapters (sandbox by default; tests inject failing/slow ones). */
+  adapters?: ProviderAdapters;
 }
 
-export function createApp({ config, db, logger, intelligence }: AppDeps) {
+export function createApp({ config, db, logger, intelligence, adapters = sandboxAdapters }: AppDeps) {
   const app = express();
   const auth = new AuthService(db, config);
   const metrics = new Metrics();
@@ -47,7 +51,8 @@ export function createApp({ config, db, logger, intelligence }: AppDeps) {
     }),
   );
   // CSV imports may be up to 5 MB of text; every other route is limited to 1 MB.
-  const smallJson = express.json({ limit: "1mb" });
+  const keepRaw = (req: express.Request, _res: unknown, buf: Buffer) => { req.rawBody = buf; };
+  const smallJson = express.json({ limit: "1mb", verify: keepRaw });
   const importJson = express.json({ limit: "6mb" });
   app.use((req, res, next) => (req.path.startsWith("/api/v1/imports") ? importJson : smallJson)(req, res, next));
   app.use(cookieParser());
@@ -82,7 +87,8 @@ export function createApp({ config, db, logger, intelligence }: AppDeps) {
     }),
   );
   v1.use("/auth", authRouter(db, auth, config));
-  v1.use(authenticate(db, auth), crmRouter(db, { intelligence: intel }));
+  v1.use(publicRouter(db, config)); // HMAC-authenticated webhooks + lead capture (no JWT)
+  v1.use(authenticate(db, auth), crmRouter(db, { intelligence: intel, config, adapters }));
   app.use("/api/v1", v1);
 
   app.use(notFoundHandler);

@@ -14,4 +14,10 @@ export default tseslint.config(
       eqeqeq: ["error", "always", { null: "ignore" }],
     },
   },
+  {
+    // Command-line helper scripts: plain Node ESM that is allowed to print.
+    files: ["scripts/**/*.mjs"],
+    languageOptions: { globals: { process: "readonly", console: "readonly", fetch: "readonly" } },
+    rules: { "no-console": "off" },
+  },
 );
