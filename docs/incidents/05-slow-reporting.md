@@ -43,3 +43,69 @@ phone matches (exact) are unaffected. Documented in Assessment 05 docs.
 
 - Benchmark test runs in CI on every PR.
 - Any change to `dedupe.py` requires a benchmark result in the PR description (PR template).
+
+## Analytics reporting performance — 50K-opportunity validation
+
+The analytics computation was independently benchmarked using 50,000
+synthetic opportunities through `apps/intelligence/app/core/analytics.py`
+and the `compute_all()` function.
+
+### Repeated benchmark evidence
+
+| Run | Workload | Measured computation time |
+|---|---|---:|
+| Initial | 50,000 opportunities | 0.60 s |
+| Repeat 1 | 50,000 opportunities | 0.51 s |
+| Repeat 2 | 50,000 opportunities | 0.83 s |
+
+All three runs passed the benchmark threshold of 20 seconds.
+
+The measured range was 0.51–0.83 seconds, with an average of
+approximately 0.65 seconds.
+
+### Implementation characteristics
+
+The analytics implementation uses a bounded number of passes over
+opportunities and stage history for win/loss metrics, sales velocity,
+stage conversion and forecasting. The documented computational
+approach is O(n + h), where n is the number of opportunities and h is
+the total amount of stage history processed.
+
+### Regression test
+
+`apps/intelligence/tests/test_benchmark.py`
+
+- `test_analytics_50k_opportunities_is_fast`
+
+The test verifies that the analytics calculation returns a non-empty
+result and completes below the 20-second threshold.
+
+### Evidence limitation
+
+This benchmark measures the Intelligence service's analytics
+calculation over synthetic in-memory input. It does not measure the
+complete API-to-database reporting path, database query latency,
+network latency or frontend chart rendering.
+
+A separate pre-fix slow-reporting measurement and historical faulty
+implementation were not established in this evidence. Therefore, the
+results demonstrate current analytics performance and regression
+protection, not a measured before-and-after reporting incident fix.
+
+### Latest CSV import measurements
+
+The same benchmark file was also executed three times for the
+10,000-row import against 20,000 existing records:
+
+| Run | Measured time |
+|---|---:|
+| Initial | 8.02 s |
+| Repeat 1 | 9.02 s |
+| Repeat 2 | 8.70 s |
+
+All runs passed the 60-second threshold and the correctness assertion
+of exactly 199 duplicate rows.
+
+The earlier 1.31-second measurement remains an earlier recorded
+result; the repeated measurements above are the latest reproducible
+evidence from this session.
