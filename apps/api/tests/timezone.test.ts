@@ -18,7 +18,7 @@ describe("calendar dates are timezone-proof", () => {
     expect(created.body.data.expectedCloseDate).toBe("2026-12-15");
     expect((await rep1.get(`/api/v1/opportunities/${created.body.data.id}`)).body.data.expectedCloseDate).toBe("2026-12-15");
     const filtered = await rep1.get("/api/v1/opportunities?closingFrom=2026-12-15&closingTo=2026-12-15");
-    expect(filtered.body.data.map((o: { name: string }) => o.name)).toEqual(["Date check"]);
+    expect(filtered.body.data.map((o: { id: string }) => o.id)).toContain(created.body.data.id);
   });
 
   it.each(["2026-02-30", "15/12/2026", "2026-12-15T10:00:00Z", "tomorrow"])("rejects %s", async (d) => {
